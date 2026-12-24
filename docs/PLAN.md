@@ -1,0 +1,498 @@
+# ReproLab plan
+
+ReproLab turns a plain-English bug report into a verified, failing Playwright
+test. This file holds the stage list and the Stage 0 design. The working rules
+are in [CLAUDE.md](../CLAUDE.md).
+
+Status: **Stage 0 committed. Stage 1 not started.** No code exists yet.
+
+---
+
+## Part A - Stages
+
+Only one stage is built at a time. Each stage ends with a stop for approval.
+
+| Stage | Goal | Done when |
+|---|---|---|
+| 0 - Plan | Architecture, folders, schemas, routes, risks, setup checklist. No code. | The owner approves this file. |
+| 1 - Deployment proof | A deployed button triggers GitHub Actions, which opens a simple page with Playwright and returns a screenshot. No AI. | It works on the live URL. |
+| 2 - Demo shop | Working shop, planted bugs and tests. | Tests prove every bug works with its flag ON and OFF. |
+| 3 - Verifier | Test template and verification, using handwritten steps. | It accepts correct tests and rejects wrong or flaky ones. |
+| 4 - Agent | LangGraph loop, limits, retries and saved traces. | It reproduces bug 1 from start to finish. |
+| 5 - Product | Live timeline, history, video, rate limits and all bugs. | A visitor can complete the full flow on the live URL. |
+| 6 - Proof and polish | Benchmark script, CI, recorded runs, README, architecture diagram, demo script. | Real numbers are reported, including failures. |
+
+---
+
+## Part B - Stage 0 design
+
+### 1. What was checked, and when
+
+Checked on **2026-12-24**. "Verified" means read from the official page or the
+npm registry on that date. "Unverified" means it still needs a check before we
+depend on it.
+
+**Package versions (npm registry, verified)**
+
+| Package | Latest | Needs Node |
+|---|---|---|
+| typescript | 7.1.2 | >=16.20 |
+| react | 19.3.1 | - |
+| vite | 8.4.6 | ^20.19 or >=22.12 |
+| tailwindcss, @tailwindcss/vite | 4.3.5 | - |
+| react-router | 8.5.5 | **>=22.22** |
+| express | 5.3.0 | >=18 |
+| mongoose | 9.13.6 | >=20.19 |
+| zod | 4.6.7 | - |
+| @langchain/langgraph | 1.8.2 | >=18 |
+| @langchain/core | 1.5.7 | >=20 |
+| playwright, @playwright/test | 1.66.1 | >=20 |
+| vitest | 5.1.2 | ^22.12, ^24 or >=26 |
+| eslint | 10.17.0 | ^20.19, ^22.13 or >=24 |
+| typescript-eslint | 8.77.0 | - |
+| groq-sdk | 1.6.0 | - |
+| ollama | 0.6.4 | - |
+| mongodb-memory-server | 12.1.0 | >=20.19 |
+| helmet | 9.0.0 | >=22 |
+| express-rate-limit | 8.7.6 | >=16 |
+
+Exact versions are pinned when each package is first installed. Node LTS
+lines today: 26 (v26.15.1), 24 (v24.24.0), 22 (v22.24.0).
+
+**Free limits (official docs, verified unless marked)**
+
+| Service | Limit | Effect on the design |
+|---|---|---|
+| GitHub Actions | Standard runners are free in public repos. The repo is public. | The agent can run at no cost. |
+| GitHub runner | `ubuntu-latest` in a public repo: 4 CPU, 16 GB RAM, 14 GB disk. | Enough for a browser, the shop and MongoDB. |
+| GitHub dispatch API | `POST /repos/{owner}/{repo}/actions/workflows/{id}/dispatches`. Up to 25 inputs. Returns `200` with `workflow_run_id`, `run_url`, `html_url`. | We get the GitHub run ID straight from the trigger call. |
+| GitHub API | 5,000 requests per hour with a personal access token. | Far more than we need. |
+| Render free web service | 0.1 CPU, 512 MB RAM. Sleeps after 15 minutes without traffic. Takes about 1 minute to wake. 750 hours per month. Disk is wiped on restart. Render may restart it at any time. | "Server is waking up" message. Nothing important is kept in memory or on disk. |
+| MongoDB Atlas free cluster | 0.5 GB storage, 500 connections, 100 operations per second, 10 GB in and 10 GB out per 7 days. Pauses after 30 days with zero connections. | Size caps and auto-delete. A keep-alive ping. |
+| Vercel Hobby | 100 GB data transfer per month, 100 deployments per day, 120 second limit on proxied requests. | The browser calls the Render API directly. We do not proxy the live stream through Vercel. |
+| Groq models | Production chat models: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`. Only the two `gpt-oss` models of these support strict JSON schema output. | Default `LLM_MODEL=openai/gpt-oss-120b`. |
+| Groq rate limits | The official page shows `gpt-oss` at **10 requests per minute, 100 requests per day, 8,000 tokens per minute, 200,000 tokens per day**. Limits are per organisation. A `429` reply carries a `retry-after` header in seconds. | See risk R1. This is the tightest limit in the project. |
+
+**Still unverified - each has a stage where it gets checked**
+
+- Whether the Groq numbers above are the Free plan numbers. The page text was
+  ambiguous between Free and Developer. The owner should read the Limits page
+  in the Groq console (setup checklist, step 5).
+- The fine-grained token permission needed for the dispatch call. Expected
+  "Actions: Read and write" on this one repo. Checked in Stage 1.
+- Whether Render free allows long Server-Sent Events connections. Checked in
+  Stage 1. Polling is the fallback either way.
+- Whether Atlas free supports TTL indexes. Checked in Stage 1. The fallback
+  is a small cleanup job in the API.
+- Whether signed-out visitors can download GitHub Actions artifacts. We
+  assume no, so the UI never depends on them.
+- `page.getByRef()` in Playwright for acting on snapshot references. Checked
+  in Stage 3. The fallback is role and name locators.
+- Whether `typescript-eslint` 8.77 supports TypeScript 7.1. Checked in
+  Stage 1. The fallback is to pin the newest supported TypeScript.
+
+### 2. Architecture
+
+```mermaid
+flowchart LR
+  V["Visitor browser"]
+  subgraph Vercel
+    W["apps/web<br/>React + Vite"]
+  end
+  subgraph Render["Render free"]
+    A["apps/api<br/>Express"]
+  end
+  DB[("MongoDB Atlas<br/>free cluster")]
+  subgraph GH["GitHub Actions - ubuntu runner"]
+    O["Runner script"]
+    S["apps/demo-shop<br/>+ local MongoDB"]
+    AG["packages/agent<br/>LangGraph + Playwright"]
+    VF["Verifier<br/>no AI"]
+  end
+  L["Groq API<br/>or Ollama locally"]
+
+  V --> W
+  W -- "1. POST /api/runs (bugId only)" --> A
+  A -- "2. dispatch (runId, bugId)" --> GH
+  O --> S
+  O --> AG
+  AG -- "browser actions" --> S
+  AG -- "one JSON action at a time" --> L
+  AG -- "steps + assertion" --> VF
+  VF -- "runs test 3x bug ON, 3x bug OFF" --> S
+  O -- "3. HMAC-signed events and screenshots" --> A
+  A --> DB
+  A -- "4. Server-Sent Events, polling fallback" --> W
+```
+
+**One run, in order**
+
+1. The visitor picks a planted bug and clicks Reproduce. The browser sends
+   only a `bugId`.
+2. The API checks rate limits, creates a `Run` with status `QUEUED`, and calls
+   the GitHub dispatch API with `runId` and `bugId`. It saves the returned
+   GitHub run ID.
+3. The runner starts a local MongoDB and a fresh demo shop with that bug's
+   flag turned on.
+4. The agent asks the LLM to turn the report text into steps, an expected
+   result and a reported result.
+5. The agent loop runs: read the accessibility tree, ask for ONE action as
+   JSON, validate it with Zod, execute it, observe, repeat. It stops at 20
+   actions.
+6. After each step the runner sends the step and a compressed screenshot to
+   the API as a signed callback.
+7. The API saves the event and pushes it to the browser over Server-Sent
+   Events.
+8. The agent ends with structured steps and one assertion. A fixed template
+   turns them into a Playwright test file.
+9. The verifier runs that test 3 times with the bug ON and 3 times with the
+   bug OFF. No AI is involved.
+10. The runner sends the final status, test code, video and logs.
+11. The UI shows the timeline, test code, video, console errors, network calls
+    and a link to the GitHub Actions log.
+
+### 3. Key decisions and the reason for each
+
+1. **The agent runs in GitHub Actions, not on Render.** A browser needs far
+   more than 512 MB of RAM and 0.1 CPU. A public-repo runner gives 4 CPU and
+   16 GB for free, and every run starts from a clean machine.
+2. **The API only stores and relays.** It never runs a browser or calls the
+   LLM. That keeps it small enough for the free Render instance.
+3. **The database is the source of truth, memory is not.** Render can restart
+   or sleep at any time. Rate-limit counts, seen event IDs and run state all
+   live in MongoDB. The live stream uses an in-process emitter only as a
+   shortcut, and the browser can always catch up from the database.
+4. **Visitors send a `bugId` and nothing else.** The API checks it against a
+   fixed list. There is no field for a URL, repo, code or free text, so there
+   is nothing to inject.
+5. **The LLM picks from a closed menu.** Each action is one of seven types,
+   checked by a Zod schema. Anything else is rejected before it runs.
+6. **The LLM never writes code.** It fills in structured data. A fixed
+   template writes the test. The template can only produce a small set of
+   Playwright calls, so the test cannot do anything unexpected.
+7. **Success is decided by test runs only.** The agent saying "I reproduced
+   it" changes nothing. Only "fails 3/3 with the bug ON and passes 3/3 with
+   the bug OFF" gives `REPRODUCED`.
+8. **The agent is boxed in at the network level.** Playwright blocks every
+   request that does not go to the demo shop's localhost origin. Even if page
+   text tricks the LLM, the browser cannot leave the shop.
+9. **The agent process does not know the answer.** The runner script starts
+   the shop with the bug flag. The agent gets only the report text and the
+   shop URL. It never gets the `bugId`, the flag name or the source code.
+10. **Two kinds of locator.** While exploring, the agent points at elements
+    using short references from the accessibility snapshot. These only last
+    for one snapshot. So when an action runs, the executor also records a
+    stable locator (role and accessible name). The generated test uses only
+    stable locators.
+11. **Callbacks are signed from Stage 1.** An open write endpoint on a public
+    URL is unsafe even for a day, so the signature check ships with the first
+    deployment.
+12. **Recorded runs are static files in the web app.** They are exported from
+    a real run by a script, never written by hand, and always labelled
+    "Recorded". They load from Vercel, so they work when the API is down.
+
+### 4. Folder structure
+
+```text
+reprolab/
+  CLAUDE.md
+  README.md
+  LICENSE
+  .gitignore
+  .env.example                 names of every variable, no values
+  .nvmrc                       Node version
+  package.json                 npm workspaces and root scripts
+  tsconfig.base.json           strict TypeScript settings shared by all
+  eslint.config.js
+  docs/
+    PLAN.md                    this file
+    ARCHITECTURE.md            Stage 6
+    DEMO_SCRIPT.md             Stage 6
+  .github/workflows/
+    ci.yml                     lint, typecheck, tests on every push
+    reproduce.yml              the agent run, triggered by the API
+    keepalive.yml              weekly ping so Atlas does not pause
+  apps/
+    web/                       React, Vite, Tailwind
+      public/recorded/         exported real runs, labelled "Recorded"
+      public/benchmark.json    real benchmark numbers from Stage 6
+      src/
+        pages/                 Home, LiveRun, RunHistory, Benchmark, HowItWorks
+        components/            Timeline, StepCard, CodeBlock, StatusBadge ...
+        hooks/                 useRunStream (SSE with polling fallback) ...
+        lib/                   api client, theme
+    api/                       Express, Mongoose, Zod
+      src/
+        routes/                public routes and runner callback routes
+        models/                Run, Step, Artifact, SeenEvent
+        services/              github dispatch, rate limits, run stream, cleanup
+        middleware/            hmac check, error handler, request limits
+        config.ts              reads and validates environment variables
+    demo-shop/                 small MERN shop
+      server/                  Express API, bug flags, seed data
+      client/                  React shop UI
+      tests/                   proves each bug with its flag ON and OFF
+  packages/
+    shared/                    Zod schemas and types used everywhere
+      src/                     bug catalog, action schema, event schema,
+                               status enums, HMAC sign and verify helpers
+    agent/
+      src/
+        graph/                 LangGraph nodes and state
+        llm/                   provider interface, Groq, Ollama, fake (tests)
+        browser/               snapshot, action executor, origin guard
+        testgen/               fixed Playwright test template
+        verifier/              runs the test, classifies the result
+        runner/                entry point used by the workflow
+        trace/                 saves every prompt, reply and action to disk
+  scripts/
+    benchmark.ts               Stage 6
+    export-recorded-run.ts     Stage 6
+```
+
+### 5. Schemas
+
+**Database (Mongoose). Fields marked `+` are additions to the original list,
+each with a reason.**
+
+`Run`
+
+| Field | Type | Notes |
+|---|---|---|
+| `bugId` | string | One of the fixed catalog IDs |
+| `status` | enum | `QUEUED`, `RUNNING`, `REPRODUCED`, `NOT_REPRODUCED`, `FLAKY`, `ERROR` |
+| `stage` + | enum | `setup`, `planning`, `exploring`, `verifying`, `done`. Lets the UI show progress during a run of several minutes. |
+| `createdAt`, `startedAt`, `finishedAt` | dates | |
+| `githubRunId`, `githubRunUrl` + | number, string | From the dispatch reply |
+| `result` | object | `{ bugOn: ["fail","fail","fail"], bugOff: ["pass","pass","pass"], testCode }` |
+| `failureReason` | string | Plain-English reason for anything that is not `REPRODUCED` |
+| `plan` + | object | `{ steps[], expected, reported }` from flow step 4 |
+| `llmProvider`, `llmModel` + | string | So results are honest about what produced them |
+| `ipHash` + | string | Salted hash of the visitor IP, for rate limits. The raw IP is never stored. |
+| `expiresAt` + | date | Used by the auto-delete index |
+
+`Step`
+
+| Field | Type | Notes |
+|---|---|---|
+| `runId` | ObjectId | Indexed with `number`, unique together |
+| `number` | int | 1 to 20 |
+| `action` | object | The validated action JSON |
+| `reason` | string | The LLM's short reason, capped at 300 characters |
+| `observation` | string | What happened, capped at 1,000 characters |
+| `screenshot` | binary | JPEG, capped at 100 KB |
+| `url` +, `durationMs` +, `createdAt` + | | For the timeline |
+| `expiresAt` + | date | Auto-delete |
+
+`Artifact`
+
+| Field | Type | Notes |
+|---|---|---|
+| `runId` | ObjectId | |
+| `type` | enum | `video`, `test_code`, `console_log`, `network_log` |
+| `size` | int | Bytes, checked against the cap for its type |
+| `data` | binary | Video up to 5 MB, logs up to 200 KB each |
+| `contentType` +, `expiresAt` + | | |
+
+`SeenEvent` + (needed to reject duplicate callbacks)
+
+| Field | Type | Notes |
+|---|---|---|
+| `eventId` | string | Unique index |
+| `expiresAt` | date | Deleted after 1 day |
+
+**Storage budget.** Worst case per run is about 7 MB (20 screenshots at
+100 KB, one 5 MB video, logs). A normal run should be 2 to 3 MB. Rules: delete
+run data after 7 days, and never keep more than 40 runs. Worst case is then
+about 280 MB of the 512 MB limit.
+
+**Shared Zod schemas (`packages/shared`)**
+
+```text
+BugId        enum of 6 ids: 5 planted bugs + 1 false report
+Bug          { id, title, reportText }        public catalog, no flag names
+
+Action       one of:
+  goto       { type, path, reason }           path only, never a full URL
+  click      { type, ref, reason }
+  fill       { type, ref, text, reason }
+  select     { type, ref, value, reason }
+  press      { type, key, reason }            key from a short allowed list
+  finish     { type, assertion, reason }
+  give_up    { type, reason }
+
+Assertion    { ref, matcher, expected }
+  matcher    enum: toHaveText, toContainText, toHaveValue, toHaveCount,
+             toBeVisible, toBeHidden, toBeEnabled, toBeDisabled
+
+Plan         { steps: string[], expected, reported }
+
+RunnerEvent  one of:
+  stage      { type, stage }
+  step       { type, number, action, reason, observation, url, screenshot }
+  artifact   { type, artifactType, contentType, data }
+  result     { type, status, failureReason, bugOn[], bugOff[], testCode }
+
+CreateRunRequest   { bugId }                  the only public input
+```
+
+### 6. API routes
+
+**Public (no login)**
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/health` | Wake-up check. Also touches the database. |
+| `GET /api/bugs` | The catalog of planted bugs |
+| `POST /api/runs` | Body `{ bugId }`. Returns `201 { runId }`. `429` when a limit is hit. `409 { activeRunId }` when a run is already going, so the UI can offer to watch it. |
+| `GET /api/runs` | Run history, newest first, paged, no images |
+| `GET /api/runs/:id` | One run with its steps (no image data) |
+| `GET /api/runs/:id/events` | Server-Sent Events stream. Supports `Last-Event-ID` to resume. Sends a heartbeat every 15 seconds. |
+| `GET /api/runs/:id/steps?after=n` | Polling fallback |
+| `GET /api/runs/:id/steps/:n/screenshot` | One JPEG |
+| `GET /api/runs/:id/artifacts/:type` | Video or logs |
+
+**Runner only (HMAC signature required)**
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/internal/runs/:id/events` | Stage changes, steps and the final result |
+| `POST /api/internal/runs/:id/artifacts` | Video, test code and logs |
+
+**Rate limits on `POST /api/runs`**
+
+- One active run at a time for the whole site.
+- 2 runs per hour per visitor (by salted IP hash).
+- A daily cap for the whole site, set by `DAILY_RUN_LIMIT`. It starts at 2,
+  to fit the Groq budget in risk R1. Raise it only if the Limits page in the
+  Groq console shows more room.
+- All counts come from the `Run` collection, so they survive a restart.
+
+**Stuck runs.** If no callback arrives for 15 minutes, the API marks the run
+`ERROR` with reason "runner did not report back". The workflow also has a
+15-minute timeout.
+
+### 7. Callback security
+
+Each callback from the runner carries three headers:
+
+```text
+X-Repro-Timestamp   seconds since 1970
+X-Repro-Event-Id    a new random UUID per event
+X-Repro-Signature   HMAC-SHA256(secret, timestamp + "." + eventId + "." + rawBody)
+```
+
+The API rejects the callback when any of these is true:
+
+1. The signature does not match. The comparison is constant-time.
+2. The timestamp is more than 5 minutes away from the server clock.
+3. The event ID was seen before (unique index on `SeenEvent`).
+4. The run does not exist or is already finished.
+5. The body fails the Zod schema or is over the size cap.
+
+The shared secret lives in GitHub Secrets and in Render's environment. It is
+never a workflow input, never logged and never sent to the browser.
+
+In the workflow file, `runId` and `bugId` are passed to scripts through
+environment variables, not pasted into shell commands. `runId` must match 24
+hex characters and `bugId` must be in the fixed list. The API address is a
+repository variable, not an input.
+
+### 8. Verifier result table
+
+The generated test has two parts: setup steps, then one labelled assertion.
+Before the assertion, the template checks that the target element exists. So
+a missing element fails in setup, not on the assertion.
+
+Each of the 6 test runs gets a fresh shop process and a fresh database.
+
+| What happened | Status |
+|---|---|
+| Bug ON: 3/3 fail on the labelled assertion. Bug OFF: 3/3 pass. | `REPRODUCED` |
+| The 3 runs disagree with each other, in either mode. | `FLAKY` |
+| Bug ON: the test passes. | `NOT_REPRODUCED` |
+| Bug OFF: the test fails. The test is wrong, not the app. | `NOT_REPRODUCED` |
+| The test fails in setup: missing element, timeout or crash. | `NOT_REPRODUCED` |
+| The agent gives up or uses all 20 actions. | `NOT_REPRODUCED` |
+| The shop will not start, the LLM is unreachable or the runner times out. | `ERROR` |
+
+For the false report there is no flag, so "bug ON" and "bug OFF" are the same
+healthy app. No test can fail in one and pass in the other, so the result can
+only be `NOT_REPRODUCED`. That is the correct answer for it.
+
+### 9. Planted bugs
+
+Each is controlled by a flag read by the demo shop's server at startup, for
+example `BUG_FLAGS=coupon-not-restored`.
+
+| # | Report | Flag ON behaviour |
+|---|---|---|
+| 1 | Removing a coupon does not restore the total | The server keeps the discount after the coupon is removed |
+| 2 | Changing quantity does not update the subtotal | The server returns the old subtotal |
+| 3 | Search fails when the text has trailing spaces | The server does not trim the query |
+| 4 | An out-of-stock item can still be added to the cart | The server skips the stock check |
+| 5 | Cart is lost after a page refresh | The server does not find the saved cart on a new page load |
+| 6 | False report: "Free shipping is not applied over the threshold" (wording decided in Stage 2) | No flag. The shop works correctly. |
+
+The shop stays small on purpose: about 8 products, one page each for list,
+product, cart and checkout. A small page means a small accessibility tree,
+which saves LLM tokens.
+
+### 10. Risks
+
+| # | Risk | Plan |
+|---|---|---|
+| R1 | **Groq's free limits are very tight.** One agent step needs about 4,000 tokens (my estimate). At 8,000 tokens per minute that is 2 steps per minute, so a 20-action run takes about 10 minutes. At 200,000 tokens per day that is about 2 full live runs per day. | **Decided 2026-12-24: Groq only for now.** Keep snapshots small, pace requests, obey `retry-after`, cap daily runs, and make recorded runs the main showcase. The provider interface stays, so a fallback can be added later without a redesign. |
+| R2 | A run takes several minutes: runner queue, install, agent, 6 test runs. | Cache npm and browser downloads. Show the current stage in the UI. Offer the recorded run while waiting. |
+| R3 | Render sleeps and may restart at any time. | Wake-up message. All state in MongoDB. Stream resumes with `Last-Event-ID`. Polling fallback. |
+| R4 | Storage fills the 0.5 GB cluster. | Size caps per file, 7-day auto-delete, 40-run cap. |
+| R5 | Atlas pauses after 30 days with no connections. | Weekly keep-alive workflow that calls `/api/health`. GitHub may switch off scheduled workflows in quiet repos (unverified), so the README also says how to resume the cluster by hand. |
+| R6 | Abuse of the Reproduce button. | Limits in section 6. Only a `bugId` is accepted. |
+| R7 | Forged or replayed callbacks. | Section 7. |
+| R8 | Page text tries to instruct the LLM. | Closed action menu, Zod checks, network block to the shop only, page text marked as data in the prompt. The worst case is one wasted run. |
+| R9 | The LLM returns bad JSON or loops. | Strict JSON schema mode, Zod check, at most 2 retries, 20-action cap, repeated-action detection. |
+| R10 | The test is flaky for reasons that are not the bug. | Fresh shop and database per test run. Web-first assertions. 3 runs each way. `FLAKY` is reported honestly. |
+| R11 | A secret leaks. | `.env` is gitignored. `.env.example` has names only. Config is validated at startup. Logs never print headers or tokens. The GitHub token is fine-grained: one repo, Actions only. |
+| R12 | New major versions (TypeScript 7, Vite 8, Express 5, Zod 4) differ from older tutorials. | Read the current docs at install time. Pin exact versions. |
+| R13 | The benchmark in Stage 6 needs many runs, which the Groq daily limit cannot supply in one day. | Run it over several days, or run it locally with Ollama and say so in the report. |
+
+### 11. Setup checklist
+
+Nothing here is needed until Stage 1. Click-by-click steps come with the stage
+that needs each item.
+
+| # | What | Needed in | Where the secret goes |
+|---|---|---|---|
+| 1 | **Upgrade Node.** This computer has v22.16.0. `react-router` 8 needs 22.22 or newer. Install Node 24 LTS. | Stage 1 | - |
+| 2 | MongoDB Atlas account and one free cluster. Gives `MONGODB_URI`. | Stage 1 | Render |
+| 3 | Render account and one free web service for `apps/api`. | Stage 1 | - |
+| 4 | Vercel account (Hobby) and one project for `apps/web`. | Stage 1 | - |
+| 5 | Groq account. Create an API key. **Read the Limits page and note the Free plan numbers for `openai/gpt-oss-120b`.** | Stage 4 (limits: now) | GitHub Secrets |
+| 6 | GitHub fine-grained token: this repo only, Actions read and write. | Stage 1 | Render |
+| 7 | A random callback secret, made with one command. | Stage 1 | Render and GitHub Secrets |
+| 8 | Ollama on this computer, optional, for free local agent runs. | Stage 4 | - |
+
+**Where every setting lives**
+
+| Place | Settings |
+|---|---|
+| Render environment | `MONGODB_URI`, `GITHUB_TOKEN`, `GITHUB_REPO`, `RUNNER_CALLBACK_SECRET`, `WEB_ORIGIN`, `IP_HASH_SALT`, `DAILY_RUN_LIMIT` |
+| GitHub Actions secrets | `RUNNER_CALLBACK_SECRET`, `GROQ_API_KEY` |
+| GitHub Actions variables | `API_BASE_URL`, `LLM_PROVIDER`, `LLM_MODEL` |
+| Vercel environment | `VITE_API_BASE_URL` (public address, not a secret) |
+| Local `.env` (gitignored) | Copies of the above for local runs |
+
+### 12. Open questions for the owner
+
+1. **Groq budget (risk R1). Decided 2026-12-24: Groq only for now.** About 2
+   live runs per day. The recorded run carries most demos. Two options were
+   set aside and can be picked up later through the provider interface:
+   - Ollama on the runner as a fallback when the Groq budget is used up.
+     Free and unlimited, but slower and less accurate.
+   - Another free LLM provider, after checking its limits.
+
+   Still to do: the owner reads the Limits page in the Groq console and
+   confirms the Free plan numbers for `openai/gpt-oss-120b`.
+2. **Node upgrade.** OK to move this computer to Node 24 LTS before Stage 1?
+3. **False report wording.** Is "free shipping is not applied" a good false
+   report, or is there a better one?
