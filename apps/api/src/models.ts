@@ -1,12 +1,16 @@
 import { Schema, model, type Types } from 'mongoose';
 import {
+  ARTIFACT_TYPES,
   BUG_IDS,
   RUN_STAGES,
   RUN_STATUSES,
   type Action,
+  type ArtifactType,
   type BugId,
+  type Plan,
   type RunStage,
   type RunStatus,
+  type TestOutcome,
 } from '@reprolab/shared';
 
 /** Run data is deleted this long after the run was created. */
@@ -35,6 +39,16 @@ export interface RunDoc {
   githubRunId: number | null;
   githubRunUrl: string | null;
   failureReason: string | null;
+  /** What the agent made of the report. */
+  plan: Plan | null;
+  /** Which model made this run, so a result always says what produced it. */
+  llmProvider: string | null;
+  llmModel: string | null;
+  /** The verifier's raw outcomes, three per mode. */
+  bugOn: TestOutcome[];
+  bugOff: TestOutcome[];
+  /** The generated Playwright test file. */
+  testCode: string | null;
   startedAt: Date | null;
   finishedAt: Date | null;
   /** When the API last heard anything about this run. Used to spot stuck runs. */
@@ -54,6 +68,12 @@ const runSchema = new Schema<RunDoc>(
     githubRunId: { type: Number, default: null },
     githubRunUrl: { type: String, default: null },
     failureReason: { type: String, default: null },
+    plan: { type: Schema.Types.Mixed, default: null },
+    llmProvider: { type: String, default: null },
+    llmModel: { type: String, default: null },
+    bugOn: { type: [String], default: [] },
+    bugOff: { type: [String], default: [] },
+    testCode: { type: String, default: null },
     startedAt: { type: Date, default: null },
     finishedAt: { type: Date, default: null },
     lastActivityAt: { type: Date, required: true },
@@ -80,7 +100,11 @@ export interface StepDoc {
   _id: Types.ObjectId;
   runId: Types.ObjectId;
   number: number;
-  action: Action;
+  /** One plain-English line: what was tried. */
+  summary: string;
+  /** The action in stable form. Null when it could not be carried out. */
+  action: Action | null;
+  ok: boolean;
   reason: string;
   observation: string;
   url: string;
@@ -96,7 +120,9 @@ const stepSchema = new Schema<StepDoc>(
   {
     runId: { type: Schema.Types.ObjectId, ref: 'Run', required: true },
     number: { type: Number, required: true },
-    action: { type: Schema.Types.Mixed, required: true },
+    summary: { type: String, default: '' },
+    action: { type: Schema.Types.Mixed, default: null },
+    ok: { type: Boolean, default: true },
     reason: { type: String, default: '' },
     observation: { type: String, default: '' },
     url: { type: String, default: '' },
@@ -112,6 +138,42 @@ stepSchema.index({ runId: 1, number: 1 }, { unique: true });
 stepSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const Step = model<StepDoc>('Step', stepSchema);
+
+// ---------------------------------------------------------------------------
+// Artifact: a larger file from a run (video, console log, network log)
+// ---------------------------------------------------------------------------
+
+export interface ArtifactDoc {
+  _id: Types.ObjectId;
+  runId: Types.ObjectId;
+  type: ArtifactType;
+  /** Size in bytes. Checked against the limit for its type before storing. */
+  size: number;
+  contentType: string;
+  /** The file. Not loaded unless a query asks for it. */
+  data?: Buffer;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const artifactSchema = new Schema<ArtifactDoc>(
+  {
+    runId: { type: Schema.Types.ObjectId, ref: 'Run', required: true },
+    type: { type: String, enum: ARTIFACT_TYPES, required: true },
+    size: { type: Number, required: true },
+    contentType: { type: String, required: true },
+    data: { type: Buffer, select: false },
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: true },
+);
+
+// One file of each type per run.
+artifactSchema.index({ runId: 1, type: 1 }, { unique: true });
+artifactSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+export const Artifact = model<ArtifactDoc>('Artifact', artifactSchema);
 
 // ---------------------------------------------------------------------------
 // SeenEvent: every callback event id we have accepted
@@ -136,7 +198,7 @@ export const SeenEvent = model<SeenEventDoc>('SeenEvent', seenEventSchema);
 
 /** Builds every index and waits for it. Call once at startup. */
 export async function initModels(): Promise<void> {
-  await Promise.all([Run.init(), Step.init(), SeenEvent.init()]);
+  await Promise.all([Run.init(), Step.init(), Artifact.init(), SeenEvent.init()]);
 }
 
 /** MongoDB's error code for "this would break a unique index". */

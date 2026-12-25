@@ -21,6 +21,7 @@ describe('loadConfig', () => {
       ref: 'main',
     });
     expect(config.dailyRunLimit).toBe(2);
+    expect(config.dailyCheckLimit).toBe(20);
     expect(config.ipHourlyRunLimit).toBe(2);
     expect(config.trustProxyHops).toBe(1);
   });

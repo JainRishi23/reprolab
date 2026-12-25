@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_SCREENSHOT_BASE64_CHARS } from './limits.js';
 import {
+  ARTIFACT_RULES,
+  ARTIFACT_TYPES,
   ActionSchema,
+  ArtifactUploadSchema,
   CreateRunRequestSchema,
   RunnerEventSchema,
   allowedFinalStatuses,
@@ -65,7 +68,9 @@ describe('RunnerEventSchema', () => {
     type: 'step',
     runId,
     number: 1,
+    summary: 'open /',
     action: { type: 'goto', path: '/' },
+    ok: true,
     reason: 'Open the page',
     observation: 'The page loaded',
     url: 'http://127.0.0.1:4000/',
@@ -98,7 +103,40 @@ describe('RunnerEventSchema', () => {
   });
 
   it('rejects a reason that is too long', () => {
-    expect(RunnerEventSchema.safeParse({ ...step, reason: 'x'.repeat(301) }).success).toBe(false);
+    expect(RunnerEventSchema.safeParse({ ...step, reason: 'x'.repeat(401) }).success).toBe(false);
+  });
+
+  it('accepts a failed step that has no stable action', () => {
+    expect(RunnerEventSchema.safeParse({ ...step, action: null, ok: false }).success).toBe(true);
+  });
+
+  it('accepts a plan event, and a result with the verifier\'s raw outcomes', () => {
+    expect(
+      RunnerEventSchema.safeParse({
+        type: 'plan',
+        runId,
+        plan: { steps: ['Add an item'], expected: 'Total is right', reported: 'Total is wrong' },
+        llmProvider: 'groq',
+        llmModel: 'openai/gpt-oss-120b',
+      }).success,
+    ).toBe(true);
+    expect(
+      RunnerEventSchema.safeParse({
+        type: 'result',
+        runId,
+        status: 'REPRODUCED',
+        bugOn: ['assertion_fail', 'assertion_fail', 'assertion_fail'],
+        bugOff: ['pass', 'pass', 'pass'],
+        testCode: 'test("x", async () => {});',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects a verifier outcome that is not one of the four', () => {
+    expect(
+      RunnerEventSchema.safeParse({ type: 'result', runId, status: 'REPRODUCED', bugOn: ['won'] })
+        .success,
+    ).toBe(false);
   });
 
   it('rejects a run id that is not 24 hex characters', () => {
@@ -178,8 +216,40 @@ describe('the full action menu', () => {
     expect(types).toEqual(['click', 'fill', 'finish', 'give_up', 'goto', 'press', 'select']);
   });
 
-  it('only lets visitors start what the deployed runner can run', () => {
+  it('lets visitors start every report in the fixed list, and nothing else', () => {
     expect(CreateRunRequestSchema.safeParse({ bugId: 'smoke' }).success).toBe(true);
-    expect(CreateRunRequestSchema.safeParse({ bugId: 'coupon-total' }).success).toBe(false);
+    expect(CreateRunRequestSchema.safeParse({ bugId: 'coupon-total' }).success).toBe(true);
+    expect(CreateRunRequestSchema.safeParse({ bugId: 'coupon-not-restored' }).success).toBe(false);
+  });
+});
+
+describe('ArtifactUploadSchema', () => {
+  const small = Buffer.from('hello').toString('base64');
+
+  it('accepts each artifact type', () => {
+    for (const artifactType of ARTIFACT_TYPES) {
+      expect(ArtifactUploadSchema.safeParse({ runId, artifactType, data: small }).success).toBe(true);
+    }
+  });
+
+  it('rejects an unknown type, bad base64 and extra fields', () => {
+    expect(ArtifactUploadSchema.safeParse({ runId, artifactType: 'exe', data: small }).success).toBe(false);
+    expect(ArtifactUploadSchema.safeParse({ runId, artifactType: 'video', data: '<b>' }).success).toBe(false);
+    expect(
+      ArtifactUploadSchema.safeParse({ runId, artifactType: 'video', data: small, contentType: 'text/html' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('holds each type to its own size limit', () => {
+    // 300 KB: fine for a video, too big for a log.
+    const data = Buffer.alloc(300_000).toString('base64');
+    expect(ArtifactUploadSchema.safeParse({ runId, artifactType: 'video', data }).success).toBe(true);
+    expect(ArtifactUploadSchema.safeParse({ runId, artifactType: 'console_log', data }).success).toBe(false);
+  });
+
+  it('gives every type exactly one content type', () => {
+    expect(ARTIFACT_RULES.video.contentType).toBe('video/webm');
+    expect(ARTIFACT_RULES.network_log.contentType).toBe('application/json');
   });
 });

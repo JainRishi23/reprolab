@@ -15,6 +15,10 @@ function view(overrides: Partial<RunView> = {}): RunView {
     finishedAt: null,
     githubRunUrl: null,
     failureReason: null,
+    plan: null,
+    llm: null,
+    verification: null,
+    artifacts: [],
     steps: [],
     ...overrides,
   };

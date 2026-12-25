@@ -40,6 +40,8 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Check that every import is declared
+        run: npm run check:deps
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

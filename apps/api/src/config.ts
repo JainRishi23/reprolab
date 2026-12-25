@@ -22,7 +22,10 @@ const EnvSchema = z.object({
   GITHUB_REF: z.string().min(1).default('main'),
   /** Mixed into visitor IP hashes, so the stored hash cannot be reversed. */
   IP_HASH_SALT: z.string().min(16),
+  /** Bug-report runs per day. Each one spends the AI model's daily budget. */
   DAILY_RUN_LIMIT: z.coerce.number().int().min(0).default(2),
+  /** Deployment checks per day. They use no AI, so the limit is looser. */
+  DAILY_CHECK_LIMIT: z.coerce.number().int().min(0).default(20),
   IP_HOURLY_RUN_LIMIT: z.coerce.number().int().min(0).default(2),
   /** How many proxies sit in front of the API. Needed to find the visitor's IP. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
@@ -42,6 +45,7 @@ export interface Config {
   };
   ipHashSalt: string;
   dailyRunLimit: number;
+  dailyCheckLimit: number;
   ipHourlyRunLimit: number;
   trustProxyHops: number;
 }
@@ -76,6 +80,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     ipHashSalt: e.IP_HASH_SALT,
     dailyRunLimit: e.DAILY_RUN_LIMIT,
+    dailyCheckLimit: e.DAILY_CHECK_LIMIT,
     ipHourlyRunLimit: e.IP_HOURLY_RUN_LIMIT,
     trustProxyHops: e.TRUST_PROXY_HOPS,
   };

@@ -25,7 +25,9 @@ function stepEvent(runId: string, number = 1): { runId: string } & Record<string
     type: 'step',
     runId,
     number,
+    summary: 'open /',
     action: { type: 'goto', path: '/' },
+    ok: true,
     reason: 'Open the page',
     observation: 'The page loaded',
     url: 'http://127.0.0.1:4173/',
@@ -61,7 +63,9 @@ describe('runner callbacks: accepted', () => {
       steps: [
         {
           number: 1,
+          summary: 'open /',
           action: { type: 'goto', path: '/' },
+          ok: true,
           reason: 'Open the page',
           observation: 'The page loaded',
           hasScreenshot: true,

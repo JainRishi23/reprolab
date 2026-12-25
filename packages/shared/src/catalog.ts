@@ -22,13 +22,8 @@ export const BUG_IDS = [
 export const BugIdSchema = z.enum(BUG_IDS);
 export type BugId = z.infer<typeof BugIdSchema>;
 
-/**
- * The ids the public API accepts right now.
- *
- * The bug reports are added here in Stage 5, when the deployed runner can
- * run them. Until then the live site only offers the deployment check.
- */
-export const RUNNABLE_BUG_IDS = ['smoke'] as const satisfies readonly BugId[];
+/** The ids the public API accepts: all of them, since Stage 5. */
+export const RUNNABLE_BUG_IDS = BUG_IDS;
 export const RunnableBugIdSchema = z.enum(RUNNABLE_BUG_IDS);
 
 export interface Bug {

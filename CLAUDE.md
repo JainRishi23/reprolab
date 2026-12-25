@@ -86,7 +86,10 @@ Other working rules:
 
 Run from the repo root.
 
-- `npm run check` - lint, type check and tests. Run this before every commit.
+- `npm run check` - declared-imports check, lint, type check and tests. Run
+  this before every commit.
+- `npm run check:deps` - fails if a workspace imports a package it has not
+  declared in its own package.json
 - `npm run lint` - ESLint on all workspaces
 - `npm run typecheck` - strict TypeScript check (`tsc -b`)
 - `npm test` - all tests (Vitest). One project: `npx vitest run --project api`
@@ -108,6 +111,9 @@ Things to know:
   started as a child process instead of through GitHub. Production uses
   `apps/api/src/server.ts`.
 - Deployment steps are in [docs/SETUP.md](docs/SETUP.md).
+- Before changing an install or build command for Render, Vercel or the
+  runner, run it in a clean copy of the repo. Things that work here because
+  of the shared node_modules folder can fail there.
 - Agent tests use a scripted stand-in for the model
   (`packages/agent/src/llm/scripted.ts`). It is not an AI. Never present a
   result made with it as an AI result.

@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { RunnerEventSchema, type RunnerEvent } from '@reprolab/shared';
+import {
+  ArtifactUploadSchema,
+  RunnerEventSchema,
+  type ArtifactUpload,
+  type RunnerEvent,
+} from '@reprolab/shared';
 import {
   HEADER_EVENT_ID,
   HEADER_SIGNATURE,
@@ -16,6 +21,12 @@ import {
  */
 
 export type SendEvent = (event: RunnerEvent) => Promise<void>;
+export type SendArtifact = (upload: ArtifactUpload) => Promise<void>;
+
+export interface CallbackClient {
+  send: SendEvent;
+  sendArtifact: SendArtifact;
+}
 
 export class CallbackError extends Error {
   constructor(
@@ -42,7 +53,7 @@ export interface CallbackClientOptions {
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-export function createCallbackClient(options: CallbackClientOptions): { send: SendEvent } {
+export function createCallbackClient(options: CallbackClientOptions): CallbackClient {
   const { apiBaseUrl, secret } = options;
   const fetchFn = options.fetchFn ?? fetch;
   const now = options.now ?? Date.now;
@@ -51,13 +62,9 @@ export function createCallbackClient(options: CallbackClientOptions): { send: Se
   const maxAttempts = options.maxAttempts ?? 5;
   const timeoutMs = options.timeoutMs ?? 15_000;
 
-  return {
-    async send(event) {
-      // Check our own event first. A bug here should fail loudly on the
-      // runner, not as a confusing rejection from the API.
-      const body = JSON.stringify(RunnerEventSchema.parse(event));
+  /** Signs `body` and posts it, retrying when that can help. */
+  const post = async (url: string, body: string, what: string): Promise<void> => {
       const eventId = newEventId();
-      const url = `${apiBaseUrl}/api/internal/runs/${event.runId}/events`;
 
       let lastProblem = 'no attempt was made';
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -91,7 +98,7 @@ export function createCallbackClient(options: CallbackClientOptions): { send: Se
           if (!retryable) {
             // A 4xx will not get better by repeating it.
             throw new CallbackError(
-              `The API rejected the ${event.type} event (status ${String(response.status)}, ${code})`,
+              `The API rejected the ${what} (status ${String(response.status)}, ${code})`,
               response.status,
             );
           }
@@ -103,8 +110,25 @@ export function createCallbackClient(options: CallbackClientOptions): { send: Se
       }
 
       throw new CallbackError(
-        `Could not deliver the ${event.type} event after ${String(maxAttempts)} attempts: ${lastProblem}`,
+        `Could not deliver the ${what} after ${String(maxAttempts)} attempts: ${lastProblem}`,
         null,
+      );
+  };
+
+  return {
+    // `async`, so a bad event is a rejected promise like any other failure.
+    async send(event) {
+      // Check our own event first. A bug here should fail loudly on the
+      // runner, not as a confusing rejection from the API.
+      const body = JSON.stringify(RunnerEventSchema.parse(event));
+      await post(`${apiBaseUrl}/api/internal/runs/${event.runId}/events`, body, `${event.type} event`);
+    },
+    async sendArtifact(upload) {
+      const body = JSON.stringify(ArtifactUploadSchema.parse(upload));
+      await post(
+        `${apiBaseUrl}/api/internal/runs/${upload.runId}/artifacts`,
+        body,
+        `${upload.artifactType} file`,
       );
     },
   };

@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import { startShop } from '@reprolab/demo-shop';
 import { MAX_ACTIONS, findBug, type Plan, type TestOutcome } from '@reprolab/shared';
+import { collectEvidence, type Evidence } from '../browser/evidence.js';
 import { guardedLaunchOptions, installOriginGuard } from '../browser/originGuard.js';
 import { runAgent, type AgentStepEvent } from '../graph/agent.js';
 import { LlmInvalidOutputError, LlmUnavailableError, type LlmProvider } from '../llm/provider.js';
@@ -26,6 +27,13 @@ export interface ReproduceOptions {
   onStage?: (stage: 'planning' | 'exploring' | 'verifying') => void | Promise<void>;
   onPlan?: (plan: Plan) => void | Promise<void>;
   onStep?: (event: AgentStepEvent) => void | Promise<void>;
+  /** A folder for the video of the agent's session. No video without it. */
+  recordVideoDir?: string;
+  /**
+   * Called once the agent's browser is closed, before verification starts,
+   * with the video and the logs of the session.
+   */
+  onExplored?: (evidence: Evidence) => void | Promise<void>;
 }
 
 export interface ReproduceResult {
@@ -63,11 +71,21 @@ export async function reproduce(options: ReproduceOptions): Promise<ReproduceRes
     const shop = await shopWith(true);
     // The browser can reach this one shop and nothing else.
     const browser = await chromium.launch(guardedLaunchOptions(shop.origin));
+    let evidence: Evidence = { videoPath: null, console: [], network: [] };
     try {
-      const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 720 },
+        ...(options.recordVideoDir === undefined
+          ? {}
+          : // A smaller picture keeps the video file small.
+            { recordVideo: { dir: options.recordVideoDir, size: { width: 800, height: 450 } } }),
+      });
       await installOriginGuard(context, shop.origin);
-      agent = await runAgent({
-        page: await context.newPage(),
+      const page = await context.newPage();
+      const logs = collectEvidence(page);
+      try {
+        agent = await runAgent({
+        page,
         origin: shop.origin,
         provider,
         // The report text is all the agent is told about the bug.
@@ -79,10 +97,22 @@ export async function reproduce(options: ReproduceOptions): Promise<ReproduceRes
           await options.onStage?.('exploring');
         },
         ...(options.onStep === undefined ? {} : { onStep: options.onStep }),
-      });
+        });
+      } finally {
+        // Closing the context is what finishes the video file.
+        await context.close();
+        evidence = {
+          videoPath: (await page.video()?.path().catch(() => null)) ?? null,
+          console: logs.console,
+          network: logs.network,
+        };
+      }
     } finally {
       await browser.close();
       await shop.stop();
+      // Evidence is useful even when the run failed. A problem while
+      // handing it over must not hide the real error.
+      await Promise.resolve(options.onExplored?.(evidence)).catch(() => undefined);
     }
   } catch (error) {
     await trace.flush();

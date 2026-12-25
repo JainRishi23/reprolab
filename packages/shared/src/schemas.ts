@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { BugIdSchema, RunnableBugIdSchema, type BugId } from './catalog.js';
 import {
   MAX_ACTIONS,
+  MAX_LOG_BYTES,
   MAX_SCREENSHOT_BASE64_CHARS,
+  MAX_VIDEO_BYTES,
   RUN_ID_PATTERN,
 } from './limits.js';
 import {
@@ -127,12 +129,27 @@ export const StageEventSchema = z.strictObject({
   stage: AnnouncedStageSchema,
 });
 
+/** Sent once, after the agent has read the report. */
+export const PlanEventSchema = z.strictObject({
+  type: z.literal('plan'),
+  runId: RunIdSchema,
+  plan: PlanSchema,
+  /** Which model made this run. Shown with the result, so it stays honest. */
+  llmProvider: z.string().min(1).max(40),
+  llmModel: z.string().min(1).max(100),
+});
+
 export const StepEventSchema = z.strictObject({
   type: z.literal('step'),
   runId: RunIdSchema,
   number: z.int().min(1).max(MAX_ACTIONS),
-  action: ActionSchema,
-  reason: z.string().max(300),
+  /** One plain-English line: what was tried. */
+  summary: z.string().min(1).max(300),
+  /** The action in its stable form. Null when it could not be carried out. */
+  action: ActionSchema.nullable(),
+  /** False when the action failed, for example a click on a disabled button. */
+  ok: z.boolean(),
+  reason: z.string().max(400),
   observation: z.string().max(1000),
   url: z.string().max(500),
   /** A JPEG as base64. Optional, because a step can fail before the screenshot. */
@@ -153,10 +170,57 @@ export const ResultEventSchema = z.strictObject({
 
 export const RunnerEventSchema = z.discriminatedUnion('type', [
   StageEventSchema,
+  PlanEventSchema,
   StepEventSchema,
   ResultEventSchema,
 ]);
 export type RunnerEvent = z.infer<typeof RunnerEventSchema>;
+
+// ---------------------------------------------------------------------------
+// Artifacts: larger files the runner uploads after the run
+// ---------------------------------------------------------------------------
+
+export const ARTIFACT_TYPES = ['video', 'console_log', 'network_log'] as const;
+export const ArtifactTypeSchema = z.enum(ARTIFACT_TYPES);
+export type ArtifactType = z.infer<typeof ArtifactTypeSchema>;
+
+/** Each kind of artifact has one content type and one size limit. */
+export const ARTIFACT_RULES: Record<ArtifactType, { contentType: string; maxBytes: number }> = {
+  video: { contentType: 'video/webm', maxBytes: MAX_VIDEO_BYTES },
+  console_log: { contentType: 'application/json', maxBytes: MAX_LOG_BYTES },
+  network_log: { contentType: 'application/json', maxBytes: MAX_LOG_BYTES },
+};
+
+const base64Chars = (bytes: number): number => Math.ceil(bytes / 3) * 4;
+
+export const ArtifactUploadSchema = z
+  .strictObject({
+    runId: RunIdSchema,
+    artifactType: ArtifactTypeSchema,
+    /** The file, as base64. */
+    data: z.base64().min(1).max(base64Chars(MAX_VIDEO_BYTES)),
+  })
+  .refine(
+    (upload) => upload.data.length <= base64Chars(ARTIFACT_RULES[upload.artifactType].maxBytes),
+    { error: 'The file is larger than the limit for its type.' },
+  );
+export type ArtifactUpload = z.infer<typeof ArtifactUploadSchema>;
+
+/** One line of the console log. Only warnings and errors are kept. */
+export const ConsoleEntrySchema = z.object({
+  level: z.enum(['error', 'warning']),
+  text: z.string().max(500),
+});
+export type ConsoleEntry = z.infer<typeof ConsoleEntrySchema>;
+
+/** One request the page made to the shop's API. */
+export const NetworkEntrySchema = z.object({
+  method: z.string().max(10),
+  path: z.string().max(200),
+  /** The HTTP status, or null when the request failed. */
+  status: z.number().int().nullable(),
+});
+export type NetworkEntry = z.infer<typeof NetworkEntrySchema>;
 
 // ---------------------------------------------------------------------------
 // What the API sends to the browser
@@ -164,7 +228,9 @@ export type RunnerEvent = z.infer<typeof RunnerEventSchema>;
 
 export const StepViewSchema = z.object({
   number: z.int(),
-  action: ActionSchema,
+  summary: z.string(),
+  action: ActionSchema.nullable(),
+  ok: z.boolean(),
   reason: z.string(),
   observation: z.string(),
   url: z.string(),
@@ -190,9 +256,42 @@ export const RunViewSchema = z.object({
   finishedAt: z.iso.datetime().nullable(),
   githubRunUrl: z.string().nullable(),
   failureReason: z.string().nullable(),
+  /** What the agent made of the report. Null for the deployment check. */
+  plan: PlanSchema.nullable(),
+  /** Which model made this run. Null until the runner reports it. */
+  llm: z.object({ provider: z.string(), model: z.string() }).nullable(),
+  /** The verifier's raw results. Null when no test was run. */
+  verification: z
+    .object({
+      bugOn: z.array(TestOutcomeSchema),
+      bugOff: z.array(TestOutcomeSchema),
+      testCode: z.string().nullable(),
+    })
+    .nullable(),
+  /** Which extra files exist for this run. */
+  artifacts: z.array(ArtifactTypeSchema),
   steps: z.array(StepViewSchema),
 });
 export type RunView = z.infer<typeof RunViewSchema>;
+
+/** One line of the run history. */
+export const RunSummarySchema = z.object({
+  id: RunIdSchema,
+  bugId: BugIdSchema,
+  status: RunStatusSchema,
+  createdAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime().nullable(),
+  llmModel: z.string().nullable(),
+  stepCount: z.int(),
+});
+export type RunSummary = z.infer<typeof RunSummarySchema>;
+
+export const RunListSchema = z.object({
+  runs: z.array(RunSummarySchema),
+  /** Pass this back as ?before= to get the next page. Null on the last page. */
+  nextBefore: z.string().nullable(),
+});
+export type RunList = z.infer<typeof RunListSchema>;
 
 export const CreateRunResponseSchema = z.object({
   runId: RunIdSchema,

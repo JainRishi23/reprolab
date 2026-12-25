@@ -10,6 +10,15 @@ export const MAX_SCREENSHOT_BYTES = 100_000;
 /** The same limit, measured in base64 characters (4 characters per 3 bytes). */
 export const MAX_SCREENSHOT_BASE64_CHARS = Math.ceil(MAX_SCREENSHOT_BYTES / 3) * 4;
 
+/** A video may be at most this many bytes. */
+export const MAX_VIDEO_BYTES = 5_000_000;
+
+/** A console or network log may be at most this many bytes. */
+export const MAX_LOG_BYTES = 200_000;
+
+/** At most this many runs are kept. Older ones are deleted. */
+export const MAX_STORED_RUNS = 40;
+
 /** A signed callback is rejected if its timestamp is further away than this. */
 export const CALLBACK_MAX_SKEW_SECONDS = 300;
 

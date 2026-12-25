@@ -12,7 +12,7 @@ import {
 import { createApp } from '../app.js';
 import type { Config } from '../config.js';
 import { silentLogger } from '../logger.js';
-import { Run, SeenEvent, Step, initModels } from '../models.js';
+import { Artifact, Run, SeenEvent, Step, initModels } from '../models.js';
 import type { DispatchInput, DispatchResult, Dispatcher } from '../services/dispatcher.js';
 import { RunStream } from '../services/stream.js';
 
@@ -28,6 +28,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     github: { token: 'unused', repo: 'owner/repo', workflowFile: 'reproduce.yml', ref: 'main' },
     ipHashSalt: 'test-salt-0123456789',
     dailyRunLimit: 100,
+    dailyCheckLimit: 100,
     ipHourlyRunLimit: 100,
     trustProxyHops: 1,
     ...overrides,
@@ -100,15 +101,21 @@ export async function disconnectTestDb(): Promise<void> {
 }
 
 export async function clearDb(): Promise<void> {
-  await Promise.all([Run.deleteMany({}), Step.deleteMany({}), SeenEvent.deleteMany({})]);
+  await Promise.all([
+    Run.deleteMany({}),
+    Step.deleteMany({}),
+    Artifact.deleteMany({}),
+    SeenEvent.deleteMany({}),
+  ]);
 }
 
 /** Starts a run through the public route, as a visitor would. */
-export async function startRun(ctx: TestContext, ip = '203.0.113.1'): Promise<string> {
-  const res = await request(ctx.app)
-    .post('/api/runs')
-    .set('X-Forwarded-For', ip)
-    .send({ bugId: 'smoke' });
+export async function startRun(
+  ctx: TestContext,
+  ip = '203.0.113.1',
+  bugId = 'smoke',
+): Promise<string> {
+  const res = await request(ctx.app).post('/api/runs').set('X-Forwarded-For', ip).send({ bugId });
   if (res.status !== 201) throw new Error(`startRun failed with status ${String(res.status)}`);
   return (res.body as { runId: string }).runId;
 }
@@ -121,6 +128,8 @@ export interface SignOptions {
   sendBody?: string;
   /** Post to this run id in the URL instead of the event's own. */
   urlRunId?: string;
+  /** "events" (the default) or "artifacts". */
+  route?: 'events' | 'artifacts';
 }
 
 /** Signs the exact bytes of `body` and posts them, the way the runner does. */
@@ -139,7 +148,7 @@ export function postRaw(
     body,
   });
   return request(ctx.app)
-    .post(`/api/internal/runs/${urlRunId}/events`)
+    .post(`/api/internal/runs/${urlRunId}/${options.route ?? 'events'}`)
     .set('Content-Type', 'application/json')
     .set(HEADER_TIMESTAMP, timestamp)
     .set(HEADER_EVENT_ID, eventId)

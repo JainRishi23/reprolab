@@ -39,11 +39,15 @@ services:
         value: main
       - key: IP_HASH_SALT
         generateValue: true
-      # Stage 1 runs use no AI, so the limits are loose while we test the
-      # deployment. They go down to 2 when the agent arrives in Stage 4.
+      # Bug-report runs per day. Each one spends the free AI budget, which
+      # allows about 2 full runs a day.
       - key: DAILY_RUN_LIMIT
+        value: "2"
+      # Deployment checks per day. They use no AI.
+      - key: DAILY_CHECK_LIMIT
         value: "20"
+      # Runs of any kind per visitor per hour.
       - key: IP_HOURLY_RUN_LIMIT
-        value: "10"
+        value: "4"
       - key: TRUST_PROXY_HOPS
         value: "1"

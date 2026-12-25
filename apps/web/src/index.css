@@ -1,12 +1,22 @@
 @import 'tailwindcss';
 
-/* Dark and light follow the visitor's system setting. A manual switch comes in Stage 5. */
+/* Dark mode is a class on <html>, set by /theme-init.js and the theme switch. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
 }
 
 body {
   @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+}
+
+/* One visible focus style everywhere, for keyboard users. */
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-emerald-600 dark:outline-emerald-400;
 }
 
 /* Respect "reduce motion": no spinning or pulsing. */
@@ -16,5 +26,6 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
 }

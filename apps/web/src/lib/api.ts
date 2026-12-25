@@ -1,9 +1,12 @@
 import {
   ApiErrorSchema,
   CreateRunResponseSchema,
+  RunListSchema,
   RunViewSchema,
   type ApiErrorCode,
+  type ArtifactType,
   type BugId,
+  type RunList,
   type RunView,
 } from '@reprolab/shared';
 
@@ -76,6 +79,18 @@ export async function fetchRun(runId: string): Promise<RunView> {
   const response = await request(`/api/runs/${runId}`, { cache: 'no-store' });
   if (!response.ok) throw await toError(response);
   return RunViewSchema.parse(await response.json());
+}
+
+/** One page of the run history. Pass `before` to get the next page. */
+export async function listRuns(before: string | null): Promise<RunList> {
+  const query = before === null ? '' : `?before=${encodeURIComponent(before)}`;
+  const response = await request(`/api/runs${query}`, { cache: 'no-store' });
+  if (!response.ok) throw await toError(response);
+  return RunListSchema.parse(await response.json());
+}
+
+export function artifactUrl(runId: string, type: ArtifactType): string {
+  return `${API_BASE_URL}/api/runs/${runId}/artifacts/${type}`;
 }
 
 export function eventsUrl(runId: string): string {

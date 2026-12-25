@@ -159,3 +159,43 @@ records which provider and model produced it.
 **Bonus: be ready for "did the real model work?"**
 Say what is true at the time. As of the Stage 4 commit, the agent had only
 been run with the scripted stand-in, because no API key was set up yet.
+
+## Stage 5 - Product
+
+**1. Visitors can trigger runs that cost you a limited AI budget. How do you
+protect it?**
+Four limits, all counted from stored runs in the database, so they survive
+the free server restarting. One run at a time for the whole site, enforced
+by a unique index. A few runs per hour per visitor, by a salted hash of the
+IP, so no raw IP is stored. A daily cap on bug-report runs, which is small
+because each one spends the AI model's daily tokens. And a separate, looser
+daily cap on deployment checks, which use no AI. A visitor also cannot send
+anything except the id of a report from a fixed list.
+
+**2. The runner uploads files. How do you stop an upload from becoming an
+attack on your site?**
+Uploads come only through the signed callback route, so only the runner can
+send them. The type must be one of three, each with its own size limit. The
+content type is not taken from the upload: it is fixed by the type, video is
+always `video/webm` and logs are always JSON, and responses carry `nosniff`.
+So a file can never be served as an HTML page or a script. The first upload
+of a type wins, and nothing can be added once a run has finished.
+
+**3. How does the live page stay correct when the free server sleeps or
+restarts?**
+The page gets the whole current run in every message, never just a change,
+so a lost or repeated message cannot leave it wrong. It starts with a live
+stream. If the stream errors or goes quiet, it switches to asking every 3
+seconds, and both return the same shape. The server keeps nothing important
+in memory: an open stream also re-reads the database on a timer, so even a
+missed signal only delays an update. A run with no news for 15 minutes is
+marked as an error, so a crashed runner cannot block the site.
+
+**Bonus: why is the video stored in the database and not as a GitHub
+artifact?**
+A visitor who is not signed in to GitHub cannot be relied on to download an
+Actions artifact, and the page must show the video directly. So the video is
+recorded small (800 by 450), capped at 5 MB, and stored with the run. To
+stay inside the free 512 MB database, runs are deleted after 7 days and only
+the newest 40 are kept. The large trace, which only a developer needs, does
+go to a GitHub artifact.

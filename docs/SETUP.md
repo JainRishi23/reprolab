@@ -1,4 +1,4 @@
-# Deployment setup (Stage 1)
+# Deployment setup
 
 Click-by-click steps to put ReproLab on the internet for free. Do them in this
 order, because later steps need addresses from earlier ones.
@@ -10,7 +10,7 @@ what you see, stop and ask.
 **If any service asks for a credit card or payment, stop.** Everything here
 should be free. Tell Claude what it asked for.
 
-You will collect five values. Keep them in a private note until the end, then
+You will collect six values. Keep them in a private note until the end, then
 delete the note. Never paste them into chat, a commit or a screenshot.
 
 | Value | Comes from | Secret? |
@@ -20,6 +20,7 @@ delete the note. Never paste them into chat, a commit or a screenshot.
 | MongoDB connection string | Step 3 | Yes |
 | API address (`https://...onrender.com`) | Step 4 | No |
 | Web address (`https://...vercel.app`) | Step 6 | No |
+| Groq API key | Step 9 | Yes |
 
 ## Before you start
 
@@ -131,14 +132,38 @@ This token lets the API start the workflow, and nothing else.
    - Name: `API_BASE_URL`
    - Value: the API address from Step 4, with no slash at the end
 
-## Step 9 - Try it
+## Step 9 - Give the runner an AI model (Groq)
+
+The deployment check works without this. Bug-report runs need it.
+
+1. Go to <https://console.groq.com> and sign up. It should not ask for a card.
+2. Open **API Keys** and click **Create API Key**. Name it `reprolab`. Copy
+   the key (it starts with `gsk_`) into your note. It is shown only once.
+3. Open **Settings** -> **Limits** (or the Limits page in the docs menu) and
+   note the Free plan numbers for `openai/gpt-oss-120b`: requests per minute,
+   requests per day, tokens per minute, tokens per day. Tell Claude what they
+   are. The plan assumes 10, 100, 8,000 and 200,000.
+4. Go to <https://github.com/JainRishi23/reprolab/settings/secrets/actions>.
+5. On the **Secrets** tab, click **New repository secret**:
+   - Name: `GROQ_API_KEY`
+   - Secret: the Groq key
+6. On the **Variables** tab, add two variables:
+   - `LLM_PROVIDER` with the value `groq`
+   - `LLM_MODEL` with the value `openai/gpt-oss-120b`
+
+To try the agent on your own computer first, see "Run the agent on one
+report" in the README.
+
+## Step 10 - Try it
 
 1. Open the web address.
 2. Wait for "Server is ready". After 15 quiet minutes the first visit takes
    about a minute, because the free server sleeps.
-3. Click **Run deployment check**.
-4. In about a minute a screenshot should appear, with a link to the GitHub
-   Actions log.
+3. Click **Run deployment check**. In about a minute a screenshot should
+   appear, with a link to the GitHub Actions log.
+4. Then click **Reproduce** on a bug report. A run takes several minutes. You
+   should see the plan, then steps with screenshots, then the verdict, the
+   generated test, a video and the logs.
 
 Then delete your private note.
 
@@ -151,3 +176,6 @@ Then delete your private note.
 | The GitHub job says the API answered 401 | The secret in GitHub and the secret in Render are not the same value. |
 | The page says the server cannot be reached | `VITE_API_BASE_URL` in Vercel is wrong, or `WEB_ORIGIN` in Render does not match the web address exactly. |
 | `/api/health` shows `{"ok":false}` | The database connection string is wrong, or Atlas Network Access does not include Render's addresses. |
+| A bug-report run ends with "The AI model is not set up on the runner" | `GROQ_API_KEY`, `LLM_PROVIDER` or `LLM_MODEL` is missing in GitHub (Step 9). |
+| A bug-report run ends with "The AI model is rate limited" | The free daily budget is used up. Try again tomorrow. |
+| "The site has used its free runs for today" | The daily limit in Render (`DAILY_RUN_LIMIT`, 2 by default) was reached. |

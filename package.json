@@ -21,9 +21,10 @@
     "lint": "eslint .",
     "test": "tsc -b packages/shared apps/demo-shop && vitest run",
     "dev": "tsc -b packages/shared apps/demo-shop packages/agent && concurrently -n api,web -c blue,green \"npm run dev -w @reprolab/api\" \"npm run dev -w @reprolab/web\"",
-    "check": "npm run lint && npm run typecheck && npm test",
+    "check": "npm run check:deps && npm run lint && npm run typecheck && npm test",
     "shop": "npm run build -w @reprolab/demo-shop && node apps/demo-shop/dist/server/main.js",
-    "agent": "tsc -b packages/agent && npm run build -w @reprolab/demo-shop && node --env-file-if-exists=.env packages/agent/dist/runner/local.js"
+    "agent": "tsc -b packages/agent && npm run build -w @reprolab/demo-shop && node --env-file-if-exists=.env packages/agent/dist/runner/local.js",
+    "check:deps": "node scripts/check-deps.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

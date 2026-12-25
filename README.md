@@ -3,9 +3,11 @@ AI agent that turns bug reports into verified, failing Playwright tests.
 
 ## Status
 
-Stages 1 to 4 are built: deployment proof, demo shop with planted bugs,
-verifier, and the agent. The agent has been tested with a scripted stand-in
-for the model. It has not yet been run with a real AI model. A button starts a GitHub Actions job, a real browser on that machine
+Stages 1 to 5 are built: deployment proof, demo shop with planted bugs,
+verifier, the agent, and the full product (live timeline, verdict, generated
+test, video, logs, history). The agent has been tested with a scripted
+stand-in for the model. It has not yet been run with a real AI model, and the
+site is not deployed yet. A button starts a GitHub Actions job, a real browser on that machine
 opens a test page, and the screenshot comes back through signed callbacks.
 No AI yet. The agent arrives in Stage 4.
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { RunView } from '@reprolab/shared';
-import { eventsUrl, fetchRun } from '../lib/api';
+import { ApiRequestError, eventsUrl, fetchRun } from '../lib/api';
 import { watchRun, type Transport } from '../lib/watchRun';
 
 export interface RunState {
@@ -8,9 +8,11 @@ export interface RunState {
   transport: Transport;
   /** False while polling cannot reach the server. */
   connected: boolean;
+  /** True when the server says this run does not exist. */
+  notFound: boolean;
 }
 
-const INITIAL: RunState = { view: null, transport: 'stream', connected: true };
+const INITIAL: RunState = { view: null, transport: 'stream', connected: true, notFound: false };
 
 /** What we know, and which run it is about. */
 interface Tracked extends RunState {
@@ -33,7 +35,8 @@ export function useRun(runId: string | null): RunState {
       );
     };
 
-    return watchRun({
+    let stop: () => void = () => undefined;
+    stop = watchRun({
       runId,
       onUpdate: (view) => {
         update({ view });
@@ -45,8 +48,20 @@ export function useRun(runId: string | null): RunState {
         update({ connected });
       },
       openStream: (id) => new EventSource(eventsUrl(id)),
-      fetchRun,
+      fetchRun: async (id) => {
+        try {
+          return await fetchRun(id);
+        } catch (error) {
+          // "Not found" will not change by asking again. Stop and say so.
+          if (error instanceof ApiRequestError && error.code === 'not_found') {
+            update({ notFound: true });
+            stop();
+          }
+          throw error;
+        }
+      },
     });
+    return stop;
   }, [runId]);
 
   // Never show one run's data under another run's id.

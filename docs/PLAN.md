@@ -831,3 +831,105 @@ The second command needs the `.env` file described in the README.
 | Groq uses JSON mode, not strict schema mode | Strict mode has rules for the schema that could not be tried without a key. JSON mode plus the Zod check and retries is what the plan asks for anyway. |
 | The first action (`open /`) is automatic | Every run starts on the first page. Not asking the model saves one request out of a small daily budget. |
 | The public bug list still offers only the deployment check | The deployed runner learns to run reports in Stage 5. |
+
+---
+
+## Part G - Stage 5 as built
+
+Built on 2026-12-25. Done-when: "a visitor can complete the full flow on the
+live URL".
+
+**Honest status: built and working on a local machine. Not deployed, and not
+yet run with a real AI model.** Both need accounts that only the owner can
+create ([SETUP.md](SETUP.md)). Locally, picking a report starts a run, the
+page follows it live, and without an AI key the run ends with the plain
+error "The AI model is not set up on the runner".
+
+### What exists
+
+**Runner** (`packages/agent/src/runner`)
+- `main.ts` now runs bug reports as well as the deployment check.
+- `report.ts` sends everything as signed callbacks: each stage, the plan and
+  the model's name, every step with its screenshot, the video and two logs,
+  then the verdict with the verifier's six raw outcomes and the test file.
+- The agent's session is recorded as a video. Console warnings and errors,
+  and the page's calls to the shop's API, are collected as logs.
+- Files are uploaded before the verdict, because a finished run is frozen.
+- The workflow gives the secrets only to the one step that runs the agent,
+  and saves the full trace as a GitHub artifact for 7 days.
+
+**API**
+- `POST /api/internal/runs/:id/artifacts`: signed upload of a video or log.
+  The content type is fixed by the artifact type, so an upload can never be
+  served as a web page.
+- `GET /api/runs`: the history, newest first, a page at a time.
+- `GET /api/runs/:id/artifacts/:type`: the video or a log. Answers range
+  requests, which video players need.
+- A run now carries its plan, the model that made it, the verifier's raw
+  outcomes and the generated test.
+- Daily limits are split: bug-report runs (2 a day, they spend the AI
+  budget) and deployment checks (20 a day, no AI).
+- Only the newest 40 runs are kept. Older runs, their steps and their files
+  are deleted.
+
+**Web** (`apps/web`)
+- Home: the six reports with a Reproduce button each, the deployment check,
+  the server status and a link to recorded runs.
+- Live run: status, progress through the stages, the verdict with all six
+  test outcomes, the generated test with a copy button, the plan, the
+  timeline with screenshots, the video, console errors and network calls,
+  and a link to the GitHub Actions log.
+- Run history, Benchmark, How it works, Recorded runs.
+- A dark mode switch that is remembered, a skip link, focus moved to the
+  heading on each page change, and loading, empty and error states on every
+  page.
+
+### What the tests prove
+
+| Area | Tests |
+|---|---|
+| A report run as the runner sends it: plan, model, steps (including a failed one), verdict | API |
+| A bug report can never end as a passed deployment check | API |
+| Artifacts: stored and served byte for byte, range requests, fixed content types, size limits per type, first upload wins, unsigned or late uploads refused | API |
+| History: order, step counts, paging, bad queries, empty | API |
+| Only the newest runs are kept, and the run in progress is never deleted | API |
+| Daily limits are counted separately for reports and checks | API |
+| The runner sends stages, plan, steps with screenshots, a real WebM video, both logs and the verdict, in order | Agent (scripted model) |
+| A failed file upload does not fail the run | Agent |
+| Progress display for every stage of a report run | Web |
+
+### How to test it yourself
+
+```bash
+npm run check          # everything
+npm run dev            # then open http://localhost:5173
+```
+
+With no AI key, clicking Reproduce shows a live run that ends in the error
+above. With a `.env` file as described in the README, set the same three
+values in your terminal before `npm run dev` and the local run uses the real
+model.
+
+### A deploy bug caught by rehearsing the builds
+
+Before committing, each server's exact install and build commands were run
+in a clean copy of the repo. The runner's build failed: the demo shop used
+`mongoose` and `express` but had never declared them. It worked on this
+computer only because npm keeps shared packages in one top-level folder,
+where another workspace had put them. On GitHub the runner installs only
+some workspaces, so the run would have failed on the first real try.
+
+The fix was to declare them. To stop it happening again, `npm run check:deps`
+now fails if any workspace imports a package it has not declared. It runs in
+`npm run check` and in CI. It was tried against the old file and reported 16
+undeclared imports.
+
+### Changes from the plan
+
+| Change | Why |
+|---|---|
+| A tiny built-in router instead of `react-router` | Seven routes do not need a library, and `react-router` 8 needs a newer Node than the owner has. |
+| The trace is a GitHub artifact, not a database record | It can be large (every prompt), and the free database is small. It holds no secret. |
+| The test code travels inside the result event, not as an artifact | It is small text, and the verdict should arrive together with the test that produced it. |
+| The Benchmark and Recorded pages show an empty state | Their data must come from real runs. See Part H. |
+| `keepalive.yml` is still not added | It needs the live API address. It is in the list of open items. |

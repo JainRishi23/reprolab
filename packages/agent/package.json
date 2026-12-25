@@ -12,6 +12,7 @@
     "@playwright/test": "1.66.1",
     "@reprolab/demo-shop": "0.1.0",
     "@reprolab/shared": "0.1.0",
+    "mongodb-memory-server-core": "12.1.0",
     "playwright": "1.66.1",
     "zod": "4.6.7"
   }

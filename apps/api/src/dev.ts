@@ -70,6 +70,7 @@ async function main(): Promise<void> {
     github: { token: 'unused', repo: 'local/local', workflowFile: 'reproduce.yml', ref: 'main' },
     ipHashSalt: randomBytes(16).toString('hex'),
     dailyRunLimit: 1000,
+    dailyCheckLimit: 1000,
     ipHourlyRunLimit: 1000,
     trustProxyHops: 0,
   };

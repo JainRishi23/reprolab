@@ -39,8 +39,14 @@ export default tseslint.config(
 
   // Node code: API, runner, shared helpers, config files.
   {
-    files: ['apps/api/**', 'apps/demo-shop/src/**', 'packages/**', '*.config.{js,ts}'],
+    files: ['apps/api/**', 'apps/demo-shop/src/**', 'packages/**', 'scripts/**', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
+  },
+
+  // The small script that sets the theme before the page is drawn.
+  {
+    files: ['apps/web/public/*.js'],
+    languageOptions: { globals: globals.browser, sourceType: 'script' },
   },
 
   // Browser code.

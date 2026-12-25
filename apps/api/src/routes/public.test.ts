@@ -131,8 +131,10 @@ describe('POST /api/runs', () => {
     await finish(await startRun(ctx, '203.0.113.7'));
   });
 
-  it('limits total runs per day for the whole site', async () => {
-    const ctx = createTestApp({ dailyRunLimit: 2 });
+  it('limits deployment checks per day for the whole site', async () => {
+    // Deployment checks have their own daily limit. Bug-report runs have a
+    // separate, tighter one: see product.test.ts.
+    const ctx = createTestApp({ dailyCheckLimit: 2 });
     for (const ip of ['203.0.113.1', '203.0.113.2']) {
       const runId = await startRun(ctx, ip);
       await postEvent(ctx, { type: 'result', runId, status: 'SMOKE_OK' }).expect(200);

@@ -1,6 +1,11 @@
 import express, { Router } from 'express';
 import mongoose from 'mongoose';
-import { CreateRunRequestSchema, isFinalStatus, type RunView } from '@reprolab/shared';
+import {
+  ArtifactTypeSchema,
+  CreateRunRequestSchema,
+  isFinalStatus,
+  type RunView,
+} from '@reprolab/shared';
 import type { Config } from '../config.js';
 import { param, sendError } from '../http.js';
 import type { Logger } from '../logger.js';
@@ -9,8 +14,11 @@ import {
   createRun,
   failRun,
   hashIp,
+  listRuns,
+  loadArtifact,
   loadRunView,
   loadScreenshot,
+  pruneOldRuns,
   recordDispatch,
 } from '../services/runs.js';
 import type { RunStream } from '../services/stream.js';
@@ -55,7 +63,11 @@ export function createPublicRouter(deps: PublicRouterDeps): Router {
       bugId: parsed.data.bugId,
       ipHash: hashIp(req.ip ?? 'unknown', config.ipHashSalt),
       now: now(),
-      limits: { perIpPerHour: config.ipHourlyRunLimit, perDay: config.dailyRunLimit },
+      limits: {
+        perIpPerHour: config.ipHourlyRunLimit,
+        reportsPerDay: config.dailyRunLimit,
+        checksPerDay: config.dailyCheckLimit,
+      },
     });
 
     if (!created.ok) {
@@ -92,6 +104,22 @@ export function createPublicRouter(deps: PublicRouterDeps): Router {
 
     logger.info('run_created', { runId: created.runId, bugId: parsed.data.bugId });
     res.status(201).json({ runId: created.runId });
+
+    // Housekeeping after the answer is sent: keep only the newest runs.
+    void pruneOldRuns().catch(() => undefined);
+  });
+
+  // -- Run history ----------------------------------------------------------
+  router.get('/runs', async (req, res) => {
+    const before = typeof req.query.before === 'string' ? req.query.before : null;
+    const limit = Number(typeof req.query.limit === 'string' ? req.query.limit : 20);
+    const list = await listRuns({
+      before,
+      limit: Number.isFinite(limit) ? Math.trunc(limit) : 20,
+      now: now(),
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(list);
   });
 
   // -- Read a run (also the polling fallback) -------------------------------
@@ -198,6 +226,39 @@ export function createPublicRouter(deps: PublicRouterDeps): Router {
     // A step's screenshot never changes, so browsers may cache it for good.
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.type('image/jpeg').send(image);
+  });
+
+  // -- Video and logs -------------------------------------------------------
+  router.get('/runs/:id/artifacts/:type', async (req, res) => {
+    const type = ArtifactTypeSchema.safeParse(param(req.params.type));
+    const artifact = type.success ? await loadArtifact(param(req.params.id), type.data) : null;
+    if (!artifact) {
+      sendError(res, 404, 'not_found', 'File not found.');
+      return;
+    }
+    const { data, contentType } = artifact;
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.type(contentType);
+
+    // Video players ask for a part of the file ("Range: bytes=0-"), and some
+    // will not play at all unless that is answered properly.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.get('range') ?? '');
+    if (range && (range[1] !== '' || range[2] !== '')) {
+      const size = data.byteLength;
+      const start = range[1] === '' ? Math.max(size - Number(range[2]), 0) : Number(range[1]);
+      const end = range[1] === '' || range[2] === '' ? size - 1 : Math.min(Number(range[2]), size - 1);
+      if (start > end || start >= size) {
+        res.status(416).setHeader('Content-Range', `bytes */${String(size)}`).end();
+        return;
+      }
+      res
+        .status(206)
+        .setHeader('Content-Range', `bytes ${String(start)}-${String(end)}/${String(size)}`)
+        .send(data.subarray(start, end + 1));
+      return;
+    }
+    res.send(data);
   });
 
   return router;

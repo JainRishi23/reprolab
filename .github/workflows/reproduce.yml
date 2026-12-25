@@ -28,13 +28,20 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The free AI model allows few tokens per minute, so a run with 20
+    # actions can take a while.
+    timeout-minutes: 25
     # Inputs reach the scripts as environment variables. They are never pasted
     # into a shell command, so an input cannot be run as code.
     env:
       RUN_ID: ${{ inputs.runId }}
       BUG_ID: ${{ inputs.bugId }}
       API_BASE_URL: ${{ vars.API_BASE_URL }}
+      # Which AI model to use. Plain settings, not secrets.
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      # Where the shop's in-memory MongoDB download is kept between runs.
+      MONGOMS_DOWNLOAD_DIR: /home/runner/.cache/mongodb-binaries
     steps:
       - name: Check inputs
         run: |
@@ -52,26 +59,43 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # Only what the runner needs. The secret is not available to this step.
+      # Only what the runner needs. No secret is available to this step.
       - name: Install
-        run: npm ci --workspace @reprolab/shared --workspace @reprolab/agent --include-workspace-root
+        run: npm ci --include=dev --workspace @reprolab/shared --workspace @reprolab/agent --workspace @reprolab/demo-shop --include-workspace-root
 
-      - name: Cache Playwright browsers
+      - name: Cache downloads (Chromium and MongoDB)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/mongodb-binaries
+          key: runner-downloads-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
       - name: Build
-        run: npx tsc -b packages/agent
+        run: |
+          npx tsc -b packages/agent
+          npx vite build apps/demo-shop/client
 
+      # The only step that gets the secrets.
       - name: Run
         env:
           RUNNER_CALLBACK_SECRET: ${{ secrets.RUNNER_CALLBACK_SECRET }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: node packages/agent/dist/runner/main.js
+
+      # The full record of the run: every prompt, reply and action. It holds
+      # no secret. It is kept for a week.
+      - name: Save the trace
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-${{ inputs.runId }}
+          path: packages/agent/.runs/**/trace.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
 
       # If anything above failed, tell the API so the visitor sees an error
       # instead of waiting. This uses only bash, openssl and curl, so it works
