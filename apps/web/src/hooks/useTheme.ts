@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { browserTransition, withTransition } from '../lib/transition';
 
 export type Theme = 'light' | 'dark';
 
@@ -31,16 +32,16 @@ export function useTheme(): [Theme, () => void] {
     } catch {
       // Storage can be blocked. The switch still works for this visit.
     }
-    if (!('startViewTransition' in document)) {
+    const start = browserTransition();
+    if (!start) {
       change();
       return;
     }
     // Every colour changes at once behind one cross-fade.
     root.classList.add('theme-switching');
-    const done = (): void => {
+    void withTransition(change, start).then(() => {
       root.classList.remove('theme-switching');
-    };
-    document.startViewTransition(change).finished.then(done, done);
+    });
   }, []);
 
   return [theme, toggle];

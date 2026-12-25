@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { browserTransition, withTransition } from './lib/transition';
 
 /**
  * A very small router. The site has a handful of pages, so a library is not
@@ -28,8 +29,7 @@ export function navigate(to: string): void {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
   // Older browsers have no view transitions. They change page at once.
-  if ('startViewTransition' in document) document.startViewTransition(move);
-  else move();
+  void withTransition(move, browserTransition());
 }
 
 export function usePath(): string {

@@ -161,7 +161,8 @@ Every button and link that can be tapped is at least 44 px tall.
   covered. The champagne bar slides, and text changes colour at its edge.
 - A report opens in 300 ms. Moving between pages, and changing the theme, is one
   fade of the whole page (the View Transitions API). Browsers without it change
-  at once.
+  at once. If a fade is cut short, for example by turning a phone, the page
+  still changes and only the fade is skipped.
 - While something loads, its place is held at its real size.
 - With "reduce motion" on, the replay waits for a click and nothing slides.
 
@@ -170,24 +171,40 @@ Measured with a slow connection at 390 px and 1280 px: the layout shift score is
 
 ## What was checked, and how
 
-Checked in a real browser on 2026-12-25, at 320 px, 375 px (phone) and
-1280 px, with the dark theme at 1280 px:
+Checked on 2026-12-25 in a real browser (Chromium, driven by a Playwright
+script), against the production build, at 320, 375, 768 and 1280 px, each in
+the light and the dark theme. That is 7 pages x 4 widths x 2 themes = 56 page
+views.
 
 | Check | Result |
 |---|---|
-| Sideways scrolling at 320 and 375 px | None on any page |
+| Sideways scrolling | None on any page at any width |
 | Tap targets under 44 px | None, apart from the skip link, which is hidden until it has focus |
 | Pages with more or fewer than one `h1` | None |
 | Skipped heading levels | None |
 | Images without alt text, controls without a name | None |
+| Errors in the console, failed requests | None |
 | Text contrast | 36 pairs per theme pass, by test |
+| The replay: starts by itself, pick a step, play, pause, verdict | Works |
+| The replay with "reduce motion" on | Waits for a click |
+| Bug reports open one at a time | Works |
+| Theme switch: colours, top bar colour, remembered choice | Works |
+| Moving between pages: address, title, keyboard focus, back button | Works |
+| A live deployment check, from Queued to Passed, with its screenshot | Works |
+| The history list, and a run that does not exist | Works |
 
-Not checked: a real screen reader (NVDA or VoiceOver), and a zoom to 200%.
-Automated checks find only part of the problems, so these two are still worth
-doing by hand.
+This check found three faults, all fixed: a replay button label in the wrong
+word order, two links on the empty history page that were too small to tap,
+and an error in the console when a page fade was cut short by resizing the
+window. The last one has its own test (`transition.test.ts`).
 
-The live states (running, flaky, error) were checked with stand-in server
-answers, not with a real run.
+Not checked: a real screen reader (NVDA or VoiceOver), a zoom to 200%, and
+browsers other than Chromium. Automated checks find only part of the
+problems, so these are still worth doing by hand.
+
+The looks for a flaky run and a failed run were checked by the author of this
+redesign with stand-in server answers. This check did not repeat that. It
+saw the queued, running and passed states with a real local run.
 
 ## Where the guidance came from
 

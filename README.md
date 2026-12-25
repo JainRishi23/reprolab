@@ -15,7 +15,7 @@ test.
 **The AI is never trusted to say it found the bug.** The test is run 3 times
 with the bug switched on and 3 times with it off. It counts as reproduced
 only if it fails all 3 times with the bug and passes all 3 times without it.
-That is the grid of six squares in the picture.
+That is the grid of six marks in the picture: three crosses, then three ticks.
 
 ## Where it stands
 
