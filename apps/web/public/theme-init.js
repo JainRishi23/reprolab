@@ -8,6 +8,9 @@
       saved === 'dark' ||
       (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.classList.toggle('dark', dark);
+    // The browser's own bar takes the colour of the site's top bar.
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#161f33' : '#ffffff');
   } catch {
     // Storage can be blocked. The page then follows the system setting.
   }

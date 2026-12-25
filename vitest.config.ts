@@ -52,6 +52,9 @@ export default defineConfig({
           name: 'web',
           include: ['apps/web/src/**/*.test.ts'],
           environment: 'node',
+          // Vitest replaces stylesheets with nothing by default. The colour
+          // contrast test reads the real one, so let that file through.
+          css: { include: [/apps[\\/]web[\\/]src[\\/]index\.css/] },
         },
       },
     ],

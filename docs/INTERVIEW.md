@@ -212,14 +212,16 @@ the file and on the page. Because the free AI budget allows about two runs
 a day, the script adds to its file each time, so the benchmark builds up
 over days. It will not mix results from two different models.
 
-**2. Your recorded demo was not made with the AI. Is that not cheating?**
+**2. Your first recorded demo was not made with the AI. Was that not cheating?**
 It would be if I hid it. No real AI run existed when I built the site, and
 the "watch a recorded run" button had to show something. So I ran the real
 pipeline with a fixed script choosing the actions, and I labelled it in
 three places as not AI. The browser, the shop, the generated test and the
 six verification runs in it are real. The rule I set for the project is
 "never fake results", and for me that means every result says what produced
-it. Each run stores the provider and model, and the page shows them.
+it. Each run stores the provider and model, and the page shows them. On
+2026-12-25 the first real AI run on the live site replaced it, and the
+scripted recording was deleted.
 
 **3. What did testing find that you would have missed?**
 Three real ones. First, my request blocking in the browser missed server
@@ -232,6 +234,45 @@ failed on GitHub. I found that by running each server's exact build
 commands in a clean copy, and I added a check so it cannot come back.
 
 **Bonus: what is not done, if they ask?**
-Say it plainly. Check Part H of the plan for the current list. At the time
-of the Stage 6 commit: not deployed, never run with a real AI model, and no
-benchmark numbers. All three were waiting on accounts and an API key.
+Say it plainly. Check Part H of the plan for the current list. As of
+2026-12-25 the site is deployed and one real AI run has reproduced a bug. What
+is missing is a success rate: five of the six reports have never been run with
+a real model, and the benchmark page is empty until they have.
+
+## The redesign
+
+**1. Why does the site look the way it does?**
+The first version was a dark page with a green accent and identical cards,
+which is what most generated dashboards look like. I audited it and found
+real problems too: grey text at 4.1:1 contrast, menu links 32 px tall, lines
+of about 110 characters. For the redesign I picked one idea and built around
+it. The product's whole point is that six real test runs decide a verdict,
+three with the bug on and three with it off. So I drew those six runs as a
+two-by-three grid and made it the logo, the opening figure on the home page
+and the verdict on every run. Everything else is deliberately quiet.
+
+**2. How do you know it is accessible?**
+Partly by test, partly by checking, and I say which is which. A unit test
+reads the stylesheet and fails if any text colour is under 4.5:1 against the
+backgrounds it is used on, in both themes, so a colour change cannot quietly
+break readability. In the browser I checked that there is no sideways
+scrolling at 375 px, every tap target is at least 44 px, each page has one
+main heading and no skipped levels, and nothing is unnamed. Status is never
+colour alone: each has an icon with its own shape and a word. What I have not
+done is test with a real screen reader or at 200% zoom, and automated checks
+only find part of the problems.
+
+**3. Why is the brand colour blue when the old one was green?**
+Because green and red already mean something on this site: a test run passed
+or failed. If the brand were green, a green button would read as a success
+message. Keeping the brand colour separate from the result colours means red
+and green are only ever used for evidence. It is a small rule, but it is the
+kind that keeps an interface from misleading people by accident.
+
+**Bonus: you asked for a design skill that was not installed. Why?**
+One of the skills I asked for is a community project whose skill runs about
+250 KB of its own Python scripts. The other skills came from Anthropic and
+Vercel and were plain instruction files. Running scripts from a publisher
+nobody has verified is how supply-chain problems start, so its scripts were
+not run, its published rule list was read as reference, and the decision is
+written down in the design document.

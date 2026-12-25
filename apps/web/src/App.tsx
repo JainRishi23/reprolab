@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { RUN_ID_PATTERN } from '@reprolab/shared';
 import { Layout } from './components/Layout';
-import { LINK } from './lib/ui';
+import { LINK, PageHeader } from './components/ui';
 import { BenchmarkPage } from './pages/BenchmarkPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HomePage } from './pages/HomePage';
@@ -24,10 +24,8 @@ function pageFor(path: string) {
   if (runId !== undefined && RUN_ID_PATTERN.test(runId)) return <RunPage runId={runId} />;
 
   return (
-    <div className="space-y-3">
-      <h1 id="page-title" tabIndex={-1} className="text-2xl font-semibold">
-        Page not found
-      </h1>
+    <div className="space-y-4">
+      <PageHeader title="Page not found">There is nothing at this address.</PageHeader>
       <p>
         <Link to="/" className={LINK}>
           Back to the home page

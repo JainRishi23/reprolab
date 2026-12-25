@@ -14,7 +14,7 @@ Be clear about what is and is not done before you rely on anything here.
 | | State |
 |---|---|
 | Code for all six stages | Built and committed |
-| Automated tests | 557 tests pass on the author's computer and in CI on GitHub (all six stages). |
+| Automated tests | 634 tests pass on the author's computer. CI on GitHub passed for the last pushed commit, which had 557 tests (before the redesign). |
 | Whole pipeline, run locally | Works, with a script standing in for the AI model |
 | Run with a real AI model | **One run so far** (2026-12-25, on the live site, `groq / openai/gpt-oss-120b`): the coupon bug, verdict `REPRODUCED` in 1 min 41 s. One run is not a success rate. The other five reports have not been tried. |
 | Deployed to the internet | **Yes, since 2026-12-25:** <https://reprolab-six.vercel.app>. The deployment check (no AI) passed there in 51 seconds. |
@@ -81,7 +81,7 @@ Measured on 2026-12-25 on the author's computer.
 
 | What | Number |
 |---|---|
-| Automated tests | 557 passing, in 35 test files |
+| Automated tests | 634 passing, in 38 test files |
 | Verifier check: all combinations of six test outcomes | 4,096 checked, exactly 1 gives `REPRODUCED` |
 | Bug flags proven on and off | 5 bugs and 1 false report, at the API level (36 runs) and in a real browser |
 | One full local run, scripted model: explore, record, verify | 32 seconds |
@@ -202,6 +202,7 @@ Everything runs on free tiers, on purpose.
 
 - [docs/PLAN.md](docs/PLAN.md): the plan, and what was built in each stage
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): diagrams and design reasons
+- [docs/DESIGN.md](docs/DESIGN.md): how the site looks and why, with the colour and type rules
 - [docs/SETUP.md](docs/SETUP.md): click-by-click deployment
 - [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): a five-minute demo
 - [docs/INTERVIEW.md](docs/INTERVIEW.md): questions and answers per stage

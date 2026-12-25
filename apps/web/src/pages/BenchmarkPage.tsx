@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { findBug, summarizeRow, type Benchmark } from '@reprolab/shared';
+import { Callout, EmptyState, LINK, MUTED, PageHeader, StatusLine } from '../components/ui';
 import { loadBenchmark } from '../lib/benchmark';
 import { isScripted } from '../lib/recorded';
 import { formatWhen } from '../lib/runText';
-import { CARD, MUTED } from '../lib/ui';
+import { Link } from '../router';
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: Benchmark };
 
@@ -26,39 +27,36 @@ export function BenchmarkPage() {
   }, []);
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 id="page-title" tabIndex={-1} className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Benchmark
-        </h1>
-        <p className={MUTED}>
-          How often the agent gets each report right, measured by running it several times. The
-          right answer is &quot;Reproduced&quot; for the five planted bugs and &quot;Not
-          reproduced&quot; for the false report. Every number comes from real runs, failures
-          included.
-        </p>
-      </header>
+    <div className="space-y-8">
+      <PageHeader title="Benchmark">
+        How often the agent gets each report right, measured by running it several times. The
+        right answer is &ldquo;Reproduced&rdquo; for the five planted bugs and &ldquo;Not
+        reproduced&rdquo; for the false report. Every number comes from real runs, failures
+        included.
+      </PageHeader>
 
-      {state.status === 'loading' && (
-        <p role="status" className={`text-sm ${MUTED}`}>
-          Loading the benchmark…
-        </p>
-      )}
+      {state.status === 'loading' && <StatusLine>Loading the benchmark…</StatusLine>}
 
       {state.status === 'error' && (
-        <p role="alert" className={CARD}>
-          The benchmark results could not be loaded.
-        </p>
+        <Callout tone="bad" role="alert">
+          <p>The benchmark results could not be loaded. Reload the page to try again.</p>
+        </Callout>
       )}
 
       {state.status === 'ready' && state.data === null && (
-        <div className={CARD}>
-          <p className="font-medium">No benchmark has been run yet.</p>
-          <p className={`mt-1 text-sm ${MUTED}`}>
-            The numbers are written by a script from real agent runs. Until it has been run with a
-            real AI model, this page stays empty instead of showing made-up figures.
+        <EmptyState title="No benchmark has been run yet">
+          <p>
+            The numbers are written by a script from real agent runs. Until it has run with a real
+            AI model, this page stays empty instead of showing made-up figures.
           </p>
-        </div>
+          <p className="mt-2">
+            One real run exists so far. You can{' '}
+            <Link to="/recorded" className={LINK}>
+              watch it as a recording
+            </Link>
+            .
+          </p>
+        </EmptyState>
       )}
 
       {state.status === 'ready' && state.data !== null && <Results data={state.data} />}
@@ -74,68 +72,75 @@ function Results({ data }: { data: NonNullable<Benchmark> }) {
   return (
     <>
       {isScripted(data.llmProvider) && (
-        <p
-          role="note"
-          className="rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
-        >
-          <strong>These are not AI results.</strong> The actions were chosen by the fixed script
-          that stands in for the AI model in tests.
-        </p>
+        <Callout tone="warn" role="note">
+          <p>
+            <strong>These are not AI results.</strong> The actions were chosen by the fixed script
+            that stands in for the AI model in tests.
+          </p>
+        </Callout>
       )}
-      <p className="text-sm">
-        <span className="font-semibold">
-          {correct} of {total} runs
-        </span>{' '}
-        ended with the right answer. Model:{' '}
-        <span className="font-mono text-xs">
-          {data.llmProvider} / {data.llmModel}
-        </span>
-        . Measured {formatWhen(data.generatedAt)}.
-      </p>
-      <div className={`overflow-x-auto p-0 ${CARD}`}>
-        <table className="w-full text-left text-sm">
+
+      <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+        <p>
+          <span className="block text-4xl font-semibold tracking-tight tabular-nums">
+            {correct} of {total}
+          </span>
+          <span className={MUTED}>runs ended with the right answer</span>
+        </p>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt className={MUTED}>Model</dt>
+          <dd translate="no" className="font-mono text-xs leading-6">
+            {data.llmProvider} / {data.llmModel}
+          </dd>
+          <dt className={MUTED}>Measured</dt>
+          <dd className="tabular-nums">{formatWhen(data.generatedAt)}</dd>
+        </dl>
+      </div>
+
+      <div className="overflow-x-auto rounded-panel border border-line bg-surface">
+        <table className="w-full min-w-[42rem] text-left text-sm">
           <caption className="sr-only">Benchmark results per bug report</caption>
-          <thead className={`border-b border-zinc-200 dark:border-zinc-800 ${MUTED}`}>
+          <thead className={`border-b border-line ${MUTED}`}>
             <tr>
-              <th scope="col" className="p-3 font-medium">
+              <th scope="col" className="px-5 py-3 font-medium">
                 Report
               </th>
-              <th scope="col" className="p-3 font-medium">
+              <th scope="col" className="px-5 py-3 font-medium">
                 Right answer
               </th>
-              <th scope="col" className="p-3 font-medium">
+              <th scope="col" className="px-5 py-3 text-right font-medium">
                 Correct
               </th>
-              <th scope="col" className="p-3 font-medium">
+              <th scope="col" className="px-5 py-3 text-right font-medium">
                 Flaky
               </th>
-              <th scope="col" className="p-3 font-medium">
+              <th scope="col" className="px-5 py-3 text-right font-medium">
                 Errors
               </th>
-              <th scope="col" className="p-3 font-medium">
-                Avg actions
+              <th scope="col" className="px-5 py-3 text-right font-medium">
+                Average actions
               </th>
-              <th scope="col" className="p-3 font-medium">
-                Avg time
+              <th scope="col" className="px-5 py-3 text-right font-medium">
+                Average time
               </th>
             </tr>
           </thead>
           <tbody>
             {rows.map(({ row, summary }) => (
-              <tr key={row.bugId} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
-                <th scope="row" className="p-3 font-medium">
+              <tr key={row.bugId} className="border-b border-line last:border-0">
+                <th scope="row" className="px-5 py-3 font-medium">
                   {findBug(row.bugId).title}
                 </th>
-                <td className="p-3">
+                <td className="px-5 py-3">
                   {row.expected === 'REPRODUCED' ? 'Reproduced' : 'Not reproduced'}
                 </td>
-                <td className="p-3 tabular-nums">
+                <td className="px-5 py-3 text-right tabular-nums">
                   {summary.correct} of {summary.total}
                 </td>
-                <td className="p-3 tabular-nums">{summary.flaky}</td>
-                <td className="p-3 tabular-nums">{summary.errors}</td>
-                <td className="p-3 tabular-nums">{summary.avgActions}</td>
-                <td className="p-3 tabular-nums">{summary.avgSeconds} s</td>
+                <td className="px-5 py-3 text-right tabular-nums">{summary.flaky}</td>
+                <td className="px-5 py-3 text-right tabular-nums">{summary.errors}</td>
+                <td className="px-5 py-3 text-right tabular-nums">{summary.avgActions}</td>
+                <td className="px-5 py-3 text-right tabular-nums">{summary.avgSeconds}&nbsp;s</td>
               </tr>
             ))}
           </tbody>

@@ -1,82 +1,100 @@
 import type { ReactNode } from 'react';
 import { useTheme } from '../hooks/useTheme';
 import { Link, usePath } from '../router';
+import { ExternalIcon, LogoMark, MoonIcon, SunIcon } from './icons';
 
 const NAV = [
   { to: '/', label: 'Home' },
-  { to: '/history', label: 'Run history' },
+  { to: '/history', label: 'History' },
   { to: '/benchmark', label: 'Benchmark' },
   { to: '/how-it-works', label: 'How it works' },
 ];
 
 function isCurrent(path: string, to: string): boolean {
-  return to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`);
+  if (to === '/') return path === '/';
+  // A single run belongs to the history.
+  if (to === '/history' && path.startsWith('/runs/')) return true;
+  return path === to || path.startsWith(`${to}/`);
 }
 
+/** The frame around every page: top bar, the page itself, and the footer. */
 export function Layout({ children }: { children: ReactNode }) {
   const path = usePath();
   const [theme, toggleTheme] = useTheme();
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-4xl flex-col px-4 sm:px-6">
+    <div className="flex min-h-dvh flex-col">
       {/* Lets keyboard users jump past the menu. Visible only when focused. */}
       <a
         href="#main"
-        className="sr-only rounded bg-emerald-700 px-3 py-2 text-white focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        className="sr-only rounded-control bg-brand px-4 py-3 font-semibold text-on-brand focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10"
       >
         Skip to the content
       </a>
 
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-zinc-200 py-4 dark:border-zinc-800">
-        <Link
-          to="/"
-          className="font-mono text-base font-bold text-emerald-700 dark:text-emerald-400"
-        >
-          ReproLab
-        </Link>
-        <nav aria-label="Main" className="flex flex-wrap items-center gap-1 text-sm">
-          {NAV.map((item) => {
-            const current = isCurrent(path, item.to);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                aria-current={current ? 'page' : undefined}
-                className={`rounded-md px-2.5 py-1.5 font-medium ${
-                  current
-                    ? 'bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50'
-                    : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900'
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+      <header className="border-b border-line bg-surface">
+        {/* On a phone the menu drops to its own row and scrolls sideways if it has to. */}
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:gap-x-8 sm:px-6">
+          <Link
+            to="/"
+            className="mr-auto flex min-h-14 items-center gap-2.5 text-lg font-semibold tracking-tight text-ink"
+          >
+            <LogoMark />
+            <span translate="no">ReproLab</span>
+          </Link>
+
+          <nav
+            aria-label="Main"
+            className="order-last -mx-1 flex w-full overflow-x-auto [scrollbar-width:none] sm:order-none sm:mx-0 sm:w-auto"
+          >
+            {NAV.map((item) => {
+              const current = isCurrent(path, item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={current ? 'page' : undefined}
+                  className={`flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm whitespace-nowrap transition-colors duration-150 sm:min-h-14 ${
+                    current
+                      ? 'border-brand font-semibold text-ink'
+                      : 'border-transparent font-medium text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
           <button
             type="button"
             onClick={toggleTheme}
-            aria-pressed={theme === 'dark'}
-            className="ml-1 rounded-md border border-zinc-300 px-2.5 py-1.5 font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            aria-label={theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'}
+            className="flex size-11 cursor-pointer items-center justify-center rounded-control text-ink-2 transition-colors duration-150 hover:bg-sunken hover:text-ink"
           >
-            Dark mode
+            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
           </button>
-        </nav>
+        </div>
       </header>
 
-      <main id="main" className="flex-1 py-8">
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
         {children}
       </main>
 
-      <footer className="border-t border-zinc-200 py-5 text-sm text-zinc-500 dark:border-zinc-800">
-        A portfolio project.{' '}
-        <a
-          href="https://github.com/JainRishi23/reprolab"
-          target="_blank"
-          rel="noreferrer"
-          className="underline underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300"
-        >
-          Source on GitHub
-        </a>
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-4 text-sm text-ink-2 sm:px-6">
+          <p className="py-3">A portfolio project. It runs on free hosting only.</p>
+          <a
+            href="https://github.com/JainRishi23/reprolab"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center gap-1.5 font-medium text-ink underline decoration-1 underline-offset-[3px] hover:decoration-2"
+          >
+            Source on GitHub
+            <ExternalIcon className="size-4" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        </div>
       </footer>
     </div>
   );

@@ -1036,7 +1036,7 @@ Measured on 2026-12-25 on the owner's computer.
 
 | What | Number |
 |---|---|
-| Automated tests | 557 passing, in 35 test files |
+| Automated tests | 634 passing, in 38 test files |
 | Time for `npm run check` | About 4 minutes |
 | All combinations of six verifier outcomes | 4,096 checked. Exactly 1 gives `REPRODUCED`. |
 | Flag grid at the API level | 6 flows x 6 shops = 36 runs. Each flow is wrong only under its own flag. |
@@ -1083,5 +1083,40 @@ the end of Part C.
 ```bash
 npm run check                 # everything
 npm run dev                   # the site, with the recorded run
-npm run record-scripted-run   # makes the recording again, about a minute
+npm run record-scripted-run   # makes a scripted recording, about a minute
 ```
+
+---
+
+## Part I - The redesign, as built
+
+Done on 2026-12-25, after deployment. The full reasoning is in
+[DESIGN.md](DESIGN.md). In short:
+
+- The site was audited first. The findings and their numbers are in DESIGN.md.
+- Every colour, type size and radius is now a token in
+  `apps/web/src/index.css`. Pages are built from the blocks in
+  `apps/web/src/components/ui.tsx`.
+- The six test runs that decide a verdict are drawn as a "proof grid". It is
+  the logo, the home page's opening figure and the verdict on every run.
+- No behaviour changed. The API, the agent, the verifier and the data are
+  untouched. Only `apps/web` and one line of the test configuration changed.
+
+### Tests added
+
+| What | Why |
+|---|---|
+| `tokens.test.ts` | Reads the real stylesheet and fails if any text colour is below 4.5:1, or any meaningful shape below 3:1, in either theme |
+| `contrast.test.ts` | The contrast formula itself, against known values |
+| `proof.test.ts` | The proof grid's cells and its sentence for screen readers. A broken run is never shown as a failure of the assertion. |
+
+### How to test it yourself
+
+```bash
+npm run dev                     # then open http://localhost:5173
+npx vitest run --project web    # the colour and proof grid tests
+```
+
+Things to try: the theme button (top right), a narrow window, the Tab key
+through a page, and "Run deployment check" to watch a run go from queued to
+passed.

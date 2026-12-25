@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react';
 import { findBug, type RunView } from '@reprolab/shared';
-import { RunDetails, StatusBadge } from '../components/RunDetails';
+import { RunDetails } from '../components/RunDetails';
+import {
+  Callout,
+  EmptyState,
+  LINK,
+  MUTED,
+  PageHeader,
+  StatusBadge,
+  StatusLine,
+} from '../components/ui';
 import { isScripted, loadRecordedIndex, loadRecordedRun, type RecordedEntry } from '../lib/recorded';
 import { formatWhen } from '../lib/runText';
 import { recordedSource } from '../lib/source';
-import { CARD, LINK, MUTED } from '../lib/ui';
 import { Link } from '../router';
 
 type ListState =
@@ -32,51 +40,63 @@ export function RecordedListPage() {
   }, []);
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 id="page-title" tabIndex={-1} className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Recorded runs
-        </h1>
-        <p className={MUTED}>
-          Real runs, saved as files with this site. They load at once and do not need the server,
-          so they work even when it is asleep. Each one is a replay and is labelled
-          &quot;Recorded&quot;.
-        </p>
-      </header>
+    <div className="space-y-8">
+      <PageHeader title="Recorded runs">
+        Real runs, saved as files with this site. They load at once and do not need the server,
+        so they work even when it is asleep. Each one is a replay and is labelled
+        &ldquo;Recorded&rdquo;.
+      </PageHeader>
 
-      {state.status === 'loading' && (
-        <p role="status" className={`text-sm ${MUTED}`}>
-          Loading recordings…
-        </p>
-      )}
+      {state.status === 'loading' && <StatusLine>Loading recordings…</StatusLine>}
       {state.status === 'error' && (
-        <p role="alert" className={CARD}>
-          The list of recordings could not be loaded.
-        </p>
+        <Callout tone="bad" role="alert">
+          <p>The list of recordings could not be loaded. Reload the page to try again.</p>
+        </Callout>
       )}
       {state.status === 'ready' && state.entries.length === 0 && (
-        <div className={CARD}>
-          <p className="font-medium">No run has been recorded yet.</p>
-          <p className={`mt-1 text-sm ${MUTED}`}>
-            Recordings are exported from real runs by a script. None has been exported so far.
+        <EmptyState title="No run has been recorded yet">
+          <p>
+            Recordings are exported from real runs by a script. None has been exported so far. You
+            can still{' '}
+            <Link to="/" className={LINK}>
+              start a live run
+            </Link>
+            .
           </p>
-        </div>
+        </EmptyState>
       )}
       {state.status === 'ready' && state.entries.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-line rounded-panel border border-line bg-surface">
           {state.entries.map((entry) => (
-            <li key={entry.name} className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${CARD}`}>
+            <li
+              key={entry.name}
+              className="grid gap-x-8 gap-y-2 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6"
+            >
+              <div className="space-y-1">
+                <p>
+                  <Link
+                    to={`/recorded/${entry.name}`}
+                    className={`inline-flex min-h-11 items-center text-lg font-semibold ${LINK}`}
+                  >
+                    {findBug(entry.bugId).title}
+                  </Link>
+                </p>
+                <dl className={`grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm ${MUTED}`}>
+                  <dt>Recorded</dt>
+                  <dd className="tabular-nums">{formatWhen(entry.recordedAt)}</dd>
+                  <dt>Model</dt>
+                  <dd>
+                    {isScripted(entry.llmProvider) ? (
+                      'A scripted stand-in. No AI was used.'
+                    ) : (
+                      <span translate="no" className="font-mono text-xs">
+                        {entry.llmModel ?? 'none'}
+                      </span>
+                    )}
+                  </dd>
+                </dl>
+              </div>
               <StatusBadge status={entry.status} />
-              <Link to={`/recorded/${entry.name}`} className={`font-semibold ${LINK}`}>
-                {findBug(entry.bugId).title}
-              </Link>
-              <span className={`text-sm ${MUTED}`}>
-                Recorded {formatWhen(entry.recordedAt)}
-                {' · '}
-                {isScripted(entry.llmProvider)
-                  ? 'scripted stand-in, no AI'
-                  : `model: ${entry.llmModel ?? 'none'}`}
-              </span>
             </li>
           ))}
         </ul>
@@ -111,18 +131,14 @@ export function RecordedRunPage({ name }: { name: string }) {
   const state: RunState = loaded.name === name ? loaded.state : { status: 'loading' };
 
   if (state.status === 'loading') {
-    return (
-      <p role="status" className={`text-sm ${MUTED}`}>
-        Loading the recording…
-      </p>
-    );
+    return <StatusLine>Loading the recording…</StatusLine>;
   }
   if (state.status === 'error') {
     return (
-      <div className="space-y-3">
-        <h1 id="page-title" tabIndex={-1} className="text-2xl font-semibold">
-          Recording not found
-        </h1>
+      <div className="space-y-4">
+        <PageHeader title="Recording not found">
+          There is no recording at this address. It may have been replaced by a newer one.
+        </PageHeader>
         <p>
           <Link to="/recorded" className={LINK}>
             See all recorded runs

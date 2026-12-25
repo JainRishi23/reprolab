@@ -4,6 +4,9 @@ export type Theme = 'light' | 'dark';
 
 const KEY = 'reprolab-theme';
 
+/** The colour of the top bar in each theme. Same values as --surface in index.css. */
+const BAR_COLOUR: Record<Theme, string> = { light: '#ffffff', dark: '#161f33' };
+
 function current(): Theme {
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 }
@@ -15,6 +18,7 @@ export function useTheme(): [Theme, () => void] {
   const toggle = useCallback(() => {
     const next: Theme = current() === 'dark' ? 'light' : 'dark';
     document.documentElement.classList.toggle('dark', next === 'dark');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOUR[next]);
     try {
       localStorage.setItem(KEY, next);
     } catch {
