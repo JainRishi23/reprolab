@@ -18,7 +18,7 @@ Be clear about what is and is not done before you rely on anything here.
 | Whole pipeline, run locally | Works, with a script standing in for the AI model |
 | Run with a real AI model | **One run so far** (2026-12-25, on the live site, `groq / openai/gpt-oss-120b`): the coupon bug, verdict `REPRODUCED` in 1 min 41 s. One run is not a success rate. The other five reports have not been tried. |
 | Deployed to the internet | **Yes, since 2026-12-25:** <https://reprolab-six.vercel.app>. The deployment check (no AI) passed there in 51 seconds. |
-| Benchmark numbers | **None yet.** The Benchmark page is empty until real runs exist. |
+| Benchmark numbers | **First round, 2026-12-25: 3 of 6 right** (one run of each report, `groq / openai/gpt-oss-120b`). Two bugs were reproduced, the false report was rejected, two bugs were missed and one run ended in an error. Six runs are too few to call a rate. Details on the Benchmark page and in [docs/PLAN.md](docs/PLAN.md), Part H. |
 
 The one recorded run that ships with the site is that real AI run, saved as
 static files. An earlier recording made with a fixed script in place of the

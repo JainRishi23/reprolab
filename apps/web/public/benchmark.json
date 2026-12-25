@@ -1,1 +1,85 @@
-null
+{
+  "generatedAt": "2026-12-25T10:58:05.151Z",
+  "llmProvider": "groq",
+  "llmModel": "openai/gpt-oss-120b",
+  "rows": [
+    {
+      "bugId": "quantity-subtotal",
+      "expected": "REPRODUCED",
+      "trials": [
+        {
+          "status": "REPRODUCED",
+          "actions": 5,
+          "seconds": 51.1,
+          "reason": "The test failed on its assertion 3 of 3 times with the bug on, and passed 3 of 3 times with the bug off.",
+          "at": "2026-12-25T10:52:45.589Z"
+        }
+      ]
+    },
+    {
+      "bugId": "search-space",
+      "expected": "REPRODUCED",
+      "trials": [
+        {
+          "status": "NOT_REPRODUCED",
+          "actions": 6,
+          "seconds": 58.7,
+          "reason": "The test also fails on the healthy shop, so the test is wrong, not the app.",
+          "at": "2026-12-25T10:53:44.321Z"
+        }
+      ]
+    },
+    {
+      "bugId": "out-of-stock-add",
+      "expected": "REPRODUCED",
+      "trials": [
+        {
+          "status": "NOT_REPRODUCED",
+          "actions": 8,
+          "seconds": 71.2,
+          "reason": "The test also fails on the healthy shop, so the test is wrong, not the app.",
+          "at": "2026-12-25T10:54:55.479Z"
+        }
+      ]
+    },
+    {
+      "bugId": "cart-refresh",
+      "expected": "REPRODUCED",
+      "trials": [
+        {
+          "status": "ERROR",
+          "actions": 0,
+          "seconds": 40,
+          "reason": "The AI model gave an invalid answer 3 times in a row (action.ref: Invalid string: must match pattern /^[a-z]*\\d{1,6}$/).",
+          "at": "2026-12-25T10:55:35.497Z"
+        }
+      ]
+    },
+    {
+      "bugId": "free-shipping",
+      "expected": "NOT_REPRODUCED",
+      "trials": [
+        {
+          "status": "NOT_REPRODUCED",
+          "actions": 6,
+          "seconds": 60.1,
+          "reason": "The test also fails on the healthy shop, so the test is wrong, not the app.",
+          "at": "2026-12-25T10:56:35.591Z"
+        }
+      ]
+    },
+    {
+      "bugId": "coupon-total",
+      "expected": "REPRODUCED",
+      "trials": [
+        {
+          "status": "REPRODUCED",
+          "actions": 11,
+          "seconds": 89.6,
+          "reason": "The test failed on its assertion 3 of 3 times with the bug on, and passed 3 of 3 times with the bug off.",
+          "at": "2026-12-25T10:58:05.151Z"
+        }
+      ]
+    }
+  ]
+}

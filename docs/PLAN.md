@@ -1030,6 +1030,38 @@ What this does and does not show:
   requests and 8,000 tokens a minute, 100 requests and 200,000 tokens a day.
   They match what the code assumes.
 
+### The first benchmark round (2026-12-25)
+
+One run of each report, on the owner's computer, with `groq` /
+`openai/gpt-oss-120b`. These are the results as they came out.
+
+| Report | Right answer | Result | Actions | Time | What happened |
+|---|---|---|---|---|---|
+| Subtotal does not update | Reproduced | **Reproduced** (right) | 5 | 51 s | Failed 3 of 3 with the bug on, passed 3 of 3 with it off |
+| Search with a trailing space | Reproduced | Not reproduced (**wrong**) | 6 | 59 s | The agent's test also failed on the healthy shop, so the verifier threw it out |
+| Out-of-stock item can be added | Reproduced | Not reproduced (**wrong**) | 8 | 71 s | Same: the test also failed on the healthy shop |
+| Cart empty after refresh | Reproduced | Error (**wrong**) | 0 | 40 s | The model gave an invalid element reference 3 times in a row, before its first action |
+| Charged for shipping on $50 (the false report) | Not reproduced | **Not reproduced** (right) | 6 | 60 s | The agent did write a test claiming the bug. It failed on the healthy shop too, so the verifier threw it out. |
+| Checkout total after removing a coupon | Reproduced | **Reproduced** (right) | 11 | 90 s | Failed 3 of 3 with the bug on, passed 3 of 3 with it off |
+
+**3 of 6 right.** What this does and does not show:
+
+- Six runs are too few to call a success rate. More rounds are needed.
+- **The verifier did its job every time.** In three runs the agent handed
+  over a test that was wrong, and each time the six real test runs rejected
+  it. No wrong test was accepted. That is the rule "the AI never decides
+  success" working as designed.
+- **The false report was right for the verifier's reason, not the agent's.**
+  The agent believed the report and wrote a test for it. It did not notice
+  that the shop was correct. The verdict was still right, because the test
+  failed on the healthy shop.
+- **The agent is the weak part.** Two misses were assertions that are not
+  true even on a healthy shop, and one was a badly formed answer. The prompts
+  have had no tuning at all. The traces of every run are saved under
+  `packages/agent/.runs`, so each miss can be studied.
+- The coupon bug took 11 actions here and 7 on the live site this morning.
+  The same model does not take the same path twice.
+
 ### Real numbers
 
 Measured on 2026-12-25 on the owner's computer.
@@ -1044,7 +1076,7 @@ Measured on 2026-12-25 on the owner's computer.
 | Size of that recording | 510 KB: 8 screenshots, a 6-second video, logs |
 | CI on GitHub | Passed for all six stages (pushed on 2026-12-25), in about 4 minutes |
 | Runs with a real AI model | **1**: the coupon bug on the live site, `REPRODUCED` in 1 min 41 s with 7 actions |
-| Agent accuracy with a real model | **Not measured.** One run is not a rate. Five of the six reports are untried. |
+| Agent accuracy with a real model | **3 of 6 right in the first benchmark round** (one run of each report). See "The first benchmark round" below. Six runs are too few to call a rate. |
 | Runs on the live site | **2**: one deployment check (no AI, passed in 51 seconds) and one bug-report run (`REPRODUCED`) |
 
 ### Failures and corrections, in the open
@@ -1072,7 +1104,7 @@ Updated on 2026-12-25. One item is left. It needs several days, because the free
 | 2 | ~~Deploy~~ | Done on 2026-12-25. Stages 1 and 5 are now "done" on the live URL. | |
 | 3 | ~~Get a Groq key and read its free limits~~ | Done on 2026-12-25. The real limits are 10 requests and 8,000 tokens a minute, 100 requests and 200,000 tokens a day: exactly what the plan assumed. | |
 | 4 | ~~Run the agent with a real model~~ | Done on 2026-12-25: bug 1 was reproduced by a real model on the live site. Stage 4 is done. The other five reports are covered by item 5. | |
-| 5 | **Run the benchmark** | There are no accuracy numbers yet | `npm run benchmark`, over several days |
+| 5 | **Run the benchmark, more rounds** | The first round (2026-12-25) gave 3 of 6. One run of each report is too few. It also showed what to fix first: see "The first benchmark round". | `npm run benchmark`, over several days |
 | 6 | ~~Replace the scripted recording~~ | Done on 2026-12-25 with the first real run | |
 
 Six things can only be checked on the live deployment. They are listed at
