@@ -82,7 +82,7 @@ export function smokeProgress(view: RunView): ProgressStep[] {
   if (finished && view.status === 'SMOKE_OK') reached = 4;
   return toProgress(
     [
-      'Run created, GitHub Actions asked to start',
+      'Run created, runner asked to start',
       'Runner started and reported in',
       'Browser opened the page',
       'Result received',
@@ -103,7 +103,7 @@ export function reportProgress(view: RunView): ProgressStep[] {
   if (finished && view.status !== 'ERROR') reached = 6;
   return toProgress(
     [
-      'Run created, GitHub Actions asked to start',
+      'Run created, runner asked to start',
       'Runner started the shop and the browser',
       'The agent read the report and made a plan',
       'The agent used the shop, one action at a time',

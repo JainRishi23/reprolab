@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "name": "coupon-total-scripted",
+    "bugId": "coupon-total",
+    "status": "REPRODUCED",
+    "recordedAt": "2026-12-25T06:00:07.836Z",
+    "llmProvider": "scripted",
+    "llmModel": "scripted-not-an-ai"
+  }
+]

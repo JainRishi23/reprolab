@@ -1,0 +1,8 @@
+# Store and check out text files with LF line endings on every system.
+# The workflow files and shell snippets must not get Windows line endings.
+* text=auto eol=lf
+
+# Never touch these.
+*.jpg binary
+*.png binary
+*.webm binary

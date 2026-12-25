@@ -199,3 +199,39 @@ recorded small (800 by 450), capped at 5 MB, and stored with the run. To
 stay inside the free 512 MB database, runs are deleted after 7 days and only
 the newest 40 are kept. The large trace, which only a developer needs, does
 go to a GitHub artifact.
+
+## Stage 6 - Proof and polish
+
+**1. How do you measure whether the agent is any good?**
+With a benchmark script that runs each report several times and records
+what actually happened: the status, the number of actions, the time and the
+reason. Each report has a right answer: "reproduced" for the five planted
+bugs and "not reproduced" for the false report. The score is how many runs
+ended with the right answer. Failures, flaky results and errors are all in
+the file and on the page. Because the free AI budget allows about two runs
+a day, the script adds to its file each time, so the benchmark builds up
+over days. It will not mix results from two different models.
+
+**2. Your recorded demo was not made with the AI. Is that not cheating?**
+It would be if I hid it. No real AI run existed when I built the site, and
+the "watch a recorded run" button had to show something. So I ran the real
+pipeline with a fixed script choosing the actions, and I labelled it in
+three places as not AI. The browser, the shop, the generated test and the
+six verification runs in it are real. The rule I set for the project is
+"never fake results", and for me that means every result says what produced
+it. Each run stores the provider and model, and the page shows them.
+
+**3. What did testing find that you would have missed?**
+Three real ones. First, my request blocking in the browser missed server
+redirects, so a page could have reached another site. A test with a second
+local site caught it, and I added a network-level lock. Second, two fast
+clicks in my own demo shop lost a cart update with a server error, which I
+found when I wrote a test firing five requests at once. Third, a package
+was used but never declared, so it worked on my computer and would have
+failed on GitHub. I found that by running each server's exact build
+commands in a clean copy, and I added a check so it cannot come back.
+
+**Bonus: what is not done, if they ask?**
+Say it plainly. Check Part H of the plan for the current list. At the time
+of the Stage 6 commit: not deployed, never run with a real AI model, and no
+benchmark numbers. All three were waiting on accounts and an API key.

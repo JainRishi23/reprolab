@@ -8,7 +8,7 @@ The owner must defend every decision in interviews. Explain decisions in
 simple English. Act as a senior engineer and mentor.
 
 The full plan, stages and design are in [docs/PLAN.md](docs/PLAN.md). Read it
-before starting any stage.
+before starting any stage. Its last part lists what is still open.
 
 ## Hard rules
 
@@ -99,6 +99,12 @@ Run from the repo root.
 - `npm run shop -- --bugs=coupon-not-restored` - the shop with one bug on
 - `npm run agent -- --bug=coupon-total` - the agent with a real model on one
   report. Needs `LLM_MODEL` and, for Groq, `GROQ_API_KEY` in a `.env` file.
+- `npm run benchmark -- --trials=1` - runs every report with a real model and
+  adds the results to `apps/web/public/benchmark.json`
+- `npm run export-run -- --api=<address> --run=<id>` - saves a finished run as
+  a recorded run in the web app
+- `npm run record-scripted-run` - makes a recorded run with the scripted
+  stand-in. Only for when no real run exists. It is labelled as not AI.
 
 Things to know:
 

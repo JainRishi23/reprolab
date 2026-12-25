@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { findBug } from '@reprolab/shared';
-import { loadBenchmark, summarize, type Benchmark } from '../lib/benchmark';
+import { findBug, summarizeRow, type Benchmark } from '@reprolab/shared';
+import { loadBenchmark } from '../lib/benchmark';
 import { isScripted } from '../lib/recorded';
 import { formatWhen } from '../lib/runText';
 import { CARD, MUTED } from '../lib/ui';
@@ -67,7 +67,7 @@ export function BenchmarkPage() {
 }
 
 function Results({ data }: { data: NonNullable<Benchmark> }) {
-  const rows = data.rows.map((row) => ({ row, summary: summarize(row) }));
+  const rows = data.rows.map((row) => ({ row, summary: summarizeRow(row) }));
   const total = rows.reduce((sum, { summary }) => sum + summary.total, 0);
   const correct = rows.reduce((sum, { summary }) => sum + summary.correct, 0);
 

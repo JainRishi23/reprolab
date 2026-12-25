@@ -24,7 +24,10 @@
     "check": "npm run check:deps && npm run lint && npm run typecheck && npm test",
     "shop": "npm run build -w @reprolab/demo-shop && node apps/demo-shop/dist/server/main.js",
     "agent": "tsc -b packages/agent && npm run build -w @reprolab/demo-shop && node --env-file-if-exists=.env packages/agent/dist/runner/local.js",
-    "check:deps": "node scripts/check-deps.mjs"
+    "check:deps": "node scripts/check-deps.mjs",
+    "benchmark": "tsc -b packages/agent && npm run build -w @reprolab/demo-shop && node --env-file-if-exists=.env packages/agent/dist/runner/benchmarkCli.js",
+    "export-run": "tsc -b packages/shared && node scripts/export-run.mjs",
+    "record-scripted-run": "tsc -b && npm run build -w @reprolab/demo-shop && node scripts/record-scripted-run.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -1,0 +1,34 @@
+name: Keep the database awake
+
+# MongoDB Atlas pauses a free cluster after 30 days with no connections.
+# Calling the API's health check makes the API connect to the database, which
+# counts as activity. Twice a week is plenty.
+#
+# Note: GitHub may switch off scheduled workflows in a repository that has had
+# no activity for a long time. If that happens, run this by hand from the
+# Actions tab, or resume the cluster in the Atlas dashboard.
+on:
+  schedule:
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+
+# This job needs nothing from the repository.
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+    steps:
+      - name: Call the health check
+        run: |
+          if [[ ! "$API_BASE_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]]; then
+            echo "API_BASE_URL is not set. Nothing to do."
+            exit 0
+          fi
+          # The free server may be asleep and needs about a minute to wake.
+          curl --silent --show-error --fail --max-time 120 \
+            --retry 5 --retry-delay 20 --retry-all-errors \
+            "${API_BASE_URL%/}/api/health"

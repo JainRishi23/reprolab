@@ -4,8 +4,9 @@ ReproLab turns a plain-English bug report into a verified, failing Playwright
 test. This file holds the stage list and the Stage 0 design. The working rules
 are in [CLAUDE.md](../CLAUDE.md).
 
-Status: see the "as built" parts at the end of this file, one per stage.
-Stage 1 still needs the live deployment ([SETUP.md](SETUP.md)).
+Status: **all six stages are built and committed. Three things are still
+open, and all three need the owner: deploying it, running it with a real AI
+model, and measuring it.** See Part H at the end of this file.
 
 ---
 
@@ -933,3 +934,100 @@ undeclared imports.
 | The test code travels inside the result event, not as an artifact | It is small text, and the verdict should arrive together with the test that produced it. |
 | The Benchmark and Recorded pages show an empty state | Their data must come from real runs. See Part H. |
 | `keepalive.yml` is still not added | It needs the live API address. It is in the list of open items. |
+
+---
+
+## Part H - Stage 6 as built, and what is still open
+
+Built on 2026-12-25. Done-when: "report real numbers, including failures".
+
+### What exists
+
+- **Benchmark script** (`npm run benchmark`): runs each report with a real
+  model and records what really happened in each run. It saves after every
+  run, adds to an existing file made with the same model, and stops when the
+  model becomes unavailable. It writes `apps/web/public/benchmark.json`.
+- **Recorded runs**: `npm run export-run` saves a finished run from the API as
+  static files in the web app. The Recorded pages replay them with no
+  server.
+- **One recorded run**, `coupon-total-scripted`. See the note below.
+- **CI** (`ci.yml`): declared-imports check, lint, type checks, all tests and
+  the web build on every push.
+- **Keep-alive workflow**: calls the health check twice a week so the free
+  database is not paused.
+- **Docs**: the README, [ARCHITECTURE.md](ARCHITECTURE.md) with diagrams,
+  [DEMO_SCRIPT.md](DEMO_SCRIPT.md), and [INTERVIEW.md](INTERVIEW.md).
+- **Line endings**: `.gitattributes` keeps text files as LF on every system.
+
+### The scripted recording: read this
+
+The "Watch a recorded run" button has to show something, and no real AI run
+exists yet. So one recording was made by running the whole real pipeline on
+this computer (the API, signed callbacks, the runner, the shop, a real
+browser, the generated test, and all six verification runs) with a fixed
+script choosing the actions in place of the AI model.
+
+It is labelled in three places: in the list ("scripted stand-in, no AI"), in
+a notice at the top of the run ("No AI was used in this run"), and in the
+model line ("scripted / scripted-not-an-ai"). It is not presented as an AI
+result anywhere.
+
+If you would rather ship nothing than ship this, delete the folder
+`apps/web/public/recorded/coupon-total-scripted` and set
+`apps/web/public/recorded/index.json` back to `[]`. Once a real run exists,
+replace it with `npm run export-run`.
+
+### Real numbers
+
+Measured on 2026-12-25 on the owner's computer.
+
+| What | Number |
+|---|---|
+| Automated tests | 557 passing, in 35 test files |
+| Time for `npm run check` | About 4 minutes |
+| All combinations of six verifier outcomes | 4,096 checked. Exactly 1 gives `REPRODUCED`. |
+| Flag grid at the API level | 6 flows x 6 shops = 36 runs. Each flow is wrong only under its own flag. |
+| One full local run, scripted model | 32 seconds: explore, record video, 6 verification runs |
+| Size of that recording | 510 KB: 8 screenshots, a 6-second video, logs |
+| CI on GitHub | Passed for the Stage 1 commit. Later stages have not been pushed. |
+| Runs with a real AI model | **0** |
+| Agent accuracy with a real model | **Not measured** |
+| Runs on the live site | **0. It is not deployed.** |
+
+### Failures and corrections, in the open
+
+Things that went wrong or were wrong while building this.
+
+| What | How it was found | What was done |
+|---|---|---|
+| Blocking requests in the browser missed server redirects | A test with a second local "foreign" site | A second, network-level lock |
+| Fast clicks in the shop lost a cart update with a server error | A test firing 5 requests at once: 3 of 5 failed | Changes per visitor wait in line |
+| The shop never declared `mongoose`, `express` and others | Rehearsing the runner's build in a clean copy | Declared them. Added a check that fails on undeclared imports. |
+| A LangGraph node was named the same as a state field | The first run of the agent tests: all 17 failed | Renamed the node |
+| A doc claimed a test "failed without the wait step" | Trying it: it passed 5 of 5 times | The doc now says the wait is a precaution |
+| A commit carried an AI co-author line | The owner saw it on GitHub | Rewritten. A rule now forbids it. |
+| The Stage 0 plan assumed TypeScript 7 | The lint tooling refused it | Pinned to 6.0.3 |
+
+### What is still open
+
+Everything below needs the owner. None of it can be done from here.
+
+| # | What | Why it matters | How |
+|---|---|---|---|
+| 1 | **Push the branches** | Nothing after Stage 1 is on GitHub | Say "push" |
+| 2 | **Deploy** | Stages 1 and 5 are only "done" on the live URL | [SETUP.md](SETUP.md), about an hour |
+| 3 | **Get a Groq key and read its free limits** | The plan assumes 10 requests and 8,000 tokens a minute, 100 requests and 200,000 tokens a day. If the real numbers differ, the pacing and the daily cap change. | SETUP.md, step 9 |
+| 4 | **Run the agent with a real model** | Stage 4 is only "done" when a real model reproduces bug 1. The prompts have never met a real model, so expect some tuning. | `npm run agent -- --bug=coupon-total` |
+| 5 | **Run the benchmark** | There are no accuracy numbers yet | `npm run benchmark`, over several days |
+| 6 | **Replace the scripted recording** | A real AI run is a better demo | `npm run export-run` |
+
+Six things can only be checked on the live deployment. They are listed at
+the end of Part C.
+
+### How to test it yourself
+
+```bash
+npm run check                 # everything
+npm run dev                   # the site, with the recorded run
+npm run record-scripted-run   # makes the recording again, about a minute
+```

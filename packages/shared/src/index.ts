@@ -4,3 +4,4 @@ export * from './limits.js';
 export * from './catalog.js';
 export * from './testSpec.js';
 export * from './schemas.js';
+export * from './benchmark.js';
