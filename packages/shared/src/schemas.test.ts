@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_SCREENSHOT_BASE64_CHARS } from './limits.js';
 import {
   ActionSchema,
   CreateRunRequestSchema,
-  MAX_SCREENSHOT_BASE64_CHARS,
   RunnerEventSchema,
   allowedFinalStatuses,
+  describeAction,
   isFinalStatus,
 } from './schemas.js';
 
@@ -131,5 +132,54 @@ describe('status helpers', () => {
   it('never lets the deployment check claim a bug was reproduced', () => {
     expect(allowedFinalStatuses('smoke')).toEqual(['SMOKE_OK', 'ERROR']);
     expect(allowedFinalStatuses('smoke')).not.toContain('REPRODUCED');
+  });
+
+  it('never lets a bug report end as a passed deployment check', () => {
+    expect(allowedFinalStatuses('coupon-total')).toEqual([
+      'REPRODUCED',
+      'NOT_REPRODUCED',
+      'FLAKY',
+      'ERROR',
+    ]);
+  });
+});
+
+describe('the full action menu', () => {
+  const button = { by: 'role', role: 'button', name: 'Apply coupon' } as const;
+
+  it.each([
+    [{ type: 'goto', path: '/cart' }, 'open /cart'],
+    [{ type: 'click', target: button }, 'click button "Apply coupon"'],
+    [
+      { type: 'fill', target: { by: 'label', text: 'Coupon code' }, text: 'SAVE10' },
+      'type "SAVE10" into field "Coupon code"',
+    ],
+    [{ type: 'select', target: button, value: '3' }, 'choose "3" in button "Apply coupon"'],
+    [{ type: 'press', key: 'Enter' }, 'press Enter'],
+    [
+      {
+        type: 'finish',
+        assertion: {
+          matcher: 'toHaveText',
+          target: { by: 'testId', value: 'summary-total' },
+          expected: '$35.00',
+        },
+      },
+      'finish: expect that [summary-total] shows exactly "$35.00"',
+    ],
+    [{ type: 'give_up' }, 'give up'],
+  ])('accepts and describes %j', (action, description) => {
+    const parsed = ActionSchema.parse(action);
+    expect(describeAction(parsed)).toBe(description);
+  });
+
+  it('has exactly the seven allowed action types', () => {
+    const types = ActionSchema.options.map((option) => option.shape.type.value).sort();
+    expect(types).toEqual(['click', 'fill', 'finish', 'give_up', 'goto', 'press', 'select']);
+  });
+
+  it('only lets visitors start what the deployed runner can run', () => {
+    expect(CreateRunRequestSchema.safeParse({ bugId: 'smoke' }).success).toBe(true);
+    expect(CreateRunRequestSchema.safeParse({ bugId: 'coupon-total' }).success).toBe(false);
   });
 });

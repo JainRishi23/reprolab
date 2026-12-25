@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_ACTIONS, SHOP_PATH_PATTERN } from './schemas.js';
+import { MAX_ACTIONS, SHOP_PATH_PATTERN } from './limits.js';
 
 /**
  * A test, described as data.
@@ -166,3 +166,57 @@ export type TestSpec = z.infer<typeof TestSpecSchema>;
 export const TEST_OUTCOMES = ['pass', 'assertion_fail', 'setup_fail', 'crash'] as const;
 export const TestOutcomeSchema = z.enum(TEST_OUTCOMES);
 export type TestOutcome = z.infer<typeof TestOutcomeSchema>;
+
+// ---------------------------------------------------------------------------
+// Plain-English descriptions, for step titles and the timeline
+// ---------------------------------------------------------------------------
+
+const quote = (text: string): string => JSON.stringify(text);
+
+export function describeLocator(locator: Locator): string {
+  switch (locator.by) {
+    case 'testId':
+      return `[${locator.value}]`;
+    case 'role':
+      return `${locator.role} ${quote(locator.name)}`;
+    case 'label':
+      return `field ${quote(locator.text)}`;
+  }
+}
+
+export function describeStep(step: TestStep): string {
+  switch (step.type) {
+    case 'goto':
+      return `open ${step.path}`;
+    case 'click':
+      return `click ${describeLocator(step.target)}`;
+    case 'fill':
+      return `type ${quote(step.text)} into ${describeLocator(step.target)}`;
+    case 'select':
+      return `choose ${quote(step.value)} in ${describeLocator(step.target)}`;
+    case 'press':
+      return `press ${step.key}`;
+  }
+}
+
+export function describeAssertion(assertion: Assertion): string {
+  const target = describeLocator(assertion.target);
+  switch (assertion.matcher) {
+    case 'toHaveText':
+      return `${target} shows exactly ${quote(assertion.expected)}`;
+    case 'toContainText':
+      return `${target} contains ${quote(assertion.expected)}`;
+    case 'toHaveValue':
+      return `${target} has the value ${quote(assertion.expected)}`;
+    case 'toHaveCount':
+      return `there are ${String(assertion.expected)} of ${target}`;
+    case 'toBeVisible':
+      return `${target} is visible`;
+    case 'toBeHidden':
+      return `${target} is hidden`;
+    case 'toBeEnabled':
+      return `${target} is enabled`;
+    case 'toBeDisabled':
+      return `${target} is disabled`;
+  }
+}

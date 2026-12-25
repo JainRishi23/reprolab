@@ -1,6 +1,7 @@
 import {
   MATCHERS_ALLOWING_ABSENCE,
   TestSpecSchema,
+  describeStep,
   type Assertion,
   type Locator,
   type TestSpec,
@@ -72,33 +73,6 @@ function renderAssertion(assertion: Assertion): string {
     case 'toBeEnabled':
     case 'toBeDisabled':
       return `await expect(${target}).${assertion.matcher}();`;
-  }
-}
-
-/** One short line describing a step, for the step's title in the report. */
-function describeStep(step: TestStep): string {
-  switch (step.type) {
-    case 'goto':
-      return `open ${step.path}`;
-    case 'click':
-      return `click ${describeLocator(step.target)}`;
-    case 'fill':
-      return `type ${lit(step.text)} into ${describeLocator(step.target)}`;
-    case 'select':
-      return `choose ${lit(step.value)} in ${describeLocator(step.target)}`;
-    case 'press':
-      return `press ${step.key}`;
-  }
-}
-
-function describeLocator(locator: Locator): string {
-  switch (locator.by) {
-    case 'testId':
-      return `[${locator.value}]`;
-    case 'role':
-      return `${locator.role} ${lit(locator.name)}`;
-    case 'label':
-      return `field ${lit(locator.text)}`;
   }
 }
 

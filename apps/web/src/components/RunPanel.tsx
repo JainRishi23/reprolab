@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { RunView } from '@reprolab/shared';
+import { describeAction, type RunView } from '@reprolab/shared';
 import type { RunState } from '../hooks/useRun';
 import { screenshotUrl } from '../lib/api';
 import { formatDuration, smokeProgress, statusLook, type StatusLook } from '../lib/runText';
@@ -95,9 +95,8 @@ function Steps({ view }: { view: RunView }) {
           <div className="space-y-1 p-4">
             <p className="font-mono text-sm">
               <span className="text-zinc-500">Step {step.number}</span>{' '}
-              <span className="font-semibold">{step.action.type}</span>{' '}
-              <span className="break-all text-emerald-700 dark:text-emerald-400">
-                {step.action.path}
+              <span className="font-semibold break-words text-emerald-700 dark:text-emerald-400">
+                {describeAction(step.action)}
               </span>
             </p>
             <p className="text-sm">{step.observation}</p>

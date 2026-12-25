@@ -738,3 +738,96 @@ Each verification is six real browser runs, which is why it takes a while.
 | The test is run with the real `playwright test` command | The file the visitor sees is the very file that was verified. |
 | The test process gets a minimal environment | The callback secret and the LLM key are never passed to it. |
 | Runs go 3 at a time | One verification takes about 15 seconds instead of 40. |
+
+---
+
+## Part F - Stage 4 as built
+
+Built on 2026-12-25. Done-when: "it reproduces bug 1 from start to finish".
+
+**Honest status: the agent is built and tested, but it has not been run with
+a real AI model.** This computer has no Groq key and no Ollama. Every test
+below uses a scripted stand-in for the model. With that stand-in, bug 1 goes
+from report to `REPRODUCED` through the real browser, the real shop and the
+real verifier. The stage is finished only when `npm run agent` does the same
+with a real model. That needs a Groq key (setup checklist, step 5).
+
+### What exists
+
+- `llm/`: one small provider interface, with Groq, Ollama and a scripted
+  stand-in behind it. `askJson` asks for JSON, checks it with Zod, and asks
+  again at most twice.
+- `browser/snapshot.ts`: the page as an accessibility tree with element ids.
+  Cut at about 1,500 tokens.
+- `browser/executor.ts`: runs one action. `browser/stableLocator.ts`: swaps
+  a short-lived element id for a locator a test can use.
+- `graph/agent.ts`: the loop, as a LangGraph graph:
+  `makePlan -> observe -> decide -> act`, and back to `observe` until there
+  is an outcome.
+- `graph/finish.ts`: turns the model's final assertion into its stable form.
+- `trace/trace.ts`: every prompt, reply, action and result, one JSON object
+  per line.
+- `runner/reproduce.ts`: one whole run: explore, then verify.
+  `runner/bugs.ts`: which flag plants which report. `runner/local.ts`: the
+  `npm run agent` command.
+
+### How the rules are enforced
+
+| Rule | Where it is enforced |
+|---|---|
+| Only seven action types | A Zod schema. Anything else is rejected before it runs. |
+| Only the shop may be opened | `goto` takes a path that must start with one slash. The browser is also locked to the shop at the network level. |
+| At most 20 actions | Counted in the graph. Failed actions count too. |
+| Retry invalid JSON at most twice | `askJson`: three tries, then the run ends as `ERROR`. |
+| Back off on rate limits | The Groq provider: a minimum gap between requests, a wait when the "tokens left" header says the next request will not fit, and `retry-after` on a 429. |
+| The agent must not see flags or answers | The prompt holds the report text and the page. A test checks every prompt for flag names, bug ids and the shop's address. A lint rule stops agent code importing the shop. |
+| Page text is data | The snapshot is fenced and labelled in the prompt. The real protection is the action schema and the network lock: whatever the page says, the model can only pick from seven actions inside the shop. |
+| The LLM never writes code | It returns element ids and values. The executor turns them into stable locators, and the template writes the test. |
+| The AI never decides success | "finish" only hands over a test spec. A test shows an agent that claims success with a bad test still gets `NOT_REPRODUCED`. |
+
+### Two design points worth knowing
+
+1. **Two kinds of element name.** The model points at elements by ids such
+   as `e24`, which are only valid for the newest snapshot. Before a step is
+   saved, the id is swapped for the element's role and exact name, or its
+   test id. For a check on text, the test id comes first: a table cell
+   showing "$12.00" is *named* "$12.00", so finding it by name and then
+   checking its text would be circular.
+2. **A finish is checked before it is accepted.** If the model's assertion is
+   already true on the page, a test built on it would pass and prove
+   nothing, so the model is told and must try again. This is a mechanical
+   check. It does not decide the result.
+
+### What the tests prove (scripted model, real browser, real shop)
+
+| Test | Result |
+|---|---|
+| Coupon report, start to finish | Spec with stable locators, then `REPRODUCED` 3/3 and 3/3 |
+| Quantity report through `reproduce()` | `REPRODUCED` |
+| The model writes nonsense twice, then a valid action | The run continues |
+| The model is wrong three times in a row | Run ends as `ERROR` after exactly 3 tries |
+| The model repeats one action forever | Stops at 20 actions |
+| The model asks for another website, a script, a key combo | Rejected before anything runs |
+| Unknown element id, disabled button | Action fails, the model is told why, the run goes on |
+| An assertion that is already true | Rejected, the model must try again |
+| The false report | The agent gives up, `NOT_REPRODUCED` |
+| The agent claims success with a bad test | `NOT_REPRODUCED` |
+| The model cannot be reached | `ERROR` |
+
+### How to test it yourself
+
+```bash
+npx vitest run --project agent packages/agent/src/graph     # the loop, scripted
+npm run agent -- --bug=coupon-total                         # with a real model
+```
+
+The second command needs the `.env` file described in the README.
+
+### Changes from the plan
+
+| Change | Why |
+|---|---|
+| Plain `fetch` instead of the `groq-sdk` and `ollama` packages | Two small HTTP calls. Fewer dependencies, and easy to test with a fake `fetch`. |
+| Groq uses JSON mode, not strict schema mode | Strict mode has rules for the schema that could not be tried without a key. JSON mode plus the Zod check and retries is what the plan asks for anyway. |
+| The first action (`open /`) is automatic | Every run starts on the first page. Not asking the model saves one request out of a small daily budget. |
+| The public bug list still offers only the deployment check | The deployed runner learns to run reports in Stage 5. |

@@ -1,24 +1,17 @@
 import { z } from 'zod';
-import { BugIdSchema, type BugId } from './catalog.js';
-
-// ---------------------------------------------------------------------------
-// Limits. They live here so the runner and the API always agree on them.
-// ---------------------------------------------------------------------------
-
-/** The agent may take at most this many actions in one run. */
-export const MAX_ACTIONS = 20;
-
-/** A screenshot may be at most this many bytes after compression. */
-export const MAX_SCREENSHOT_BYTES = 100_000;
-
-/** The same limit, measured in base64 characters (4 characters per 3 bytes). */
-export const MAX_SCREENSHOT_BASE64_CHARS = Math.ceil(MAX_SCREENSHOT_BYTES / 3) * 4;
-
-/** A signed callback is rejected if its timestamp is further away than this. */
-export const CALLBACK_MAX_SKEW_SECONDS = 300;
-
-/** A run with no news from the runner for this long is marked as an error. */
-export const RUN_STALE_AFTER_SECONDS = 15 * 60;
+import { BugIdSchema, RunnableBugIdSchema, type BugId } from './catalog.js';
+import {
+  MAX_ACTIONS,
+  MAX_SCREENSHOT_BASE64_CHARS,
+  RUN_ID_PATTERN,
+} from './limits.js';
+import {
+  AssertionSchema,
+  TestOutcomeSchema,
+  TestStepSchema,
+  describeAssertion,
+  describeStep,
+} from './testSpec.js';
 
 // ---------------------------------------------------------------------------
 // Run status and stage
@@ -58,19 +51,15 @@ export function isFinalStatus(status: RunStatus): status is FinalStatus {
  * reported as REPRODUCED. A real bug run must never be reported as SMOKE_OK.
  */
 export function allowedFinalStatuses(bugId: BugId): readonly FinalStatus[] {
-  // Stage 2 adds real bugs here: REPRODUCED, NOT_REPRODUCED, FLAKY, ERROR.
-  const byBug: Record<BugId, readonly FinalStatus[]> = {
-    smoke: ['SMOKE_OK', 'ERROR'],
-  };
-  return byBug[bugId];
+  return bugId === 'smoke'
+    ? ['SMOKE_OK', 'ERROR']
+    : ['REPRODUCED', 'NOT_REPRODUCED', 'FLAKY', 'ERROR'];
 }
 
 export const RUN_STAGES = ['setup', 'planning', 'exploring', 'verifying', 'done'] as const;
 export const RunStageSchema = z.enum(RUN_STAGES);
 export type RunStage = z.infer<typeof RunStageSchema>;
 
-/** A run id is a MongoDB ObjectId: exactly 24 lowercase hex characters. */
-export const RUN_ID_PATTERN = /^[a-f0-9]{24}$/;
 export const RunIdSchema = z.string().regex(RUN_ID_PATTERN);
 
 // ---------------------------------------------------------------------------
@@ -79,28 +68,51 @@ export const RunIdSchema = z.string().regex(RUN_ID_PATTERN);
 
 /** `strictObject` rejects any extra key, so a visitor cannot smuggle in a URL. */
 export const CreateRunRequestSchema = z.strictObject({
-  bugId: BugIdSchema,
+  bugId: RunnableBugIdSchema,
 });
 export type CreateRunRequest = z.infer<typeof CreateRunRequestSchema>;
 
 // ---------------------------------------------------------------------------
-// Actions. Stage 1 only needs `goto`. The other six arrive with the agent.
+// Actions, as they are stored and shown
 // ---------------------------------------------------------------------------
 
 /**
- * A path inside the demo shop. It must start with exactly one slash.
- * "https://evil.example" and "//evil.example" are both rejected, so an action
- * can never point the browser at another site.
+ * One thing the agent did. The five browser steps are the same shapes as the
+ * steps of a generated test: elements are named by a stable locator, never by
+ * a short-lived reference. `finish` and `give_up` end a run.
  */
-export const SHOP_PATH_PATTERN = /^\/(?!\/)[^\s\\]*$/;
-
-export const GotoActionSchema = z.strictObject({
-  type: z.literal('goto'),
-  path: z.string().max(200).regex(SHOP_PATH_PATTERN),
+export const FinishActionSchema = z.strictObject({
+  type: z.literal('finish'),
+  assertion: AssertionSchema,
 });
+export const GiveUpActionSchema = z.strictObject({ type: z.literal('give_up') });
 
-export const ActionSchema = z.discriminatedUnion('type', [GotoActionSchema]);
+export const ActionSchema = z.discriminatedUnion('type', [
+  ...TestStepSchema.options,
+  FinishActionSchema,
+  GiveUpActionSchema,
+]);
 export type Action = z.infer<typeof ActionSchema>;
+
+/** One plain-English line for an action, for the timeline. */
+export function describeAction(action: Action): string {
+  switch (action.type) {
+    case 'finish':
+      return `finish: expect that ${describeAssertion(action.assertion)}`;
+    case 'give_up':
+      return 'give up';
+    default:
+      return describeStep(action);
+  }
+}
+
+/** What the agent made of the bug report before it started. */
+export const PlanSchema = z.object({
+  steps: z.array(z.string().min(1).max(200)).min(1).max(10),
+  expected: z.string().min(1).max(300),
+  reported: z.string().min(1).max(300),
+});
+export type Plan = z.infer<typeof PlanSchema>;
 
 // ---------------------------------------------------------------------------
 // Runner events: what the GitHub runner sends back in signed callbacks
@@ -132,6 +144,11 @@ export const ResultEventSchema = z.strictObject({
   runId: RunIdSchema,
   status: FinalStatusSchema,
   failureReason: z.string().max(500).optional(),
+  /** What each run of the generated test did. Three per mode. */
+  bugOn: z.array(TestOutcomeSchema).max(5).optional(),
+  bugOff: z.array(TestOutcomeSchema).max(5).optional(),
+  /** The generated Playwright test file. */
+  testCode: z.string().max(20_000).optional(),
 });
 
 export const RunnerEventSchema = z.discriminatedUnion('type', [

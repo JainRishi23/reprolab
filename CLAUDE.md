@@ -94,6 +94,8 @@ Run from the repo root.
 - `npm run build -w @reprolab/web` - production build of the web app
 - `npm run shop` - the demo shop on port 4400 with no bugs
 - `npm run shop -- --bugs=coupon-not-restored` - the shop with one bug on
+- `npm run agent -- --bug=coupon-total` - the agent with a real model on one
+  report. Needs `LLM_MODEL` and, for Groq, `GROQ_API_KEY` in a `.env` file.
 
 Things to know:
 
@@ -106,6 +108,9 @@ Things to know:
   started as a child process instead of through GitHub. Production uses
   `apps/api/src/server.ts`.
 - Deployment steps are in [docs/SETUP.md](docs/SETUP.md).
+- Agent tests use a scripted stand-in for the model
+  (`packages/agent/src/llm/scripted.ts`). It is not an AI. Never present a
+  result made with it as an AI result.
 - The demo shop's bug flags are in `apps/demo-shop/src/server/flags.ts`. Every
   planted bug is one marked `if (flags.has(...))` in `app.ts` next to it. The
   agent's code must never import from the demo shop.

@@ -3,8 +3,9 @@ AI agent that turns bug reports into verified, failing Playwright tests.
 
 ## Status
 
-Stage 1 (deployment proof), Stage 2 (demo shop with planted bugs) and Stage 3
-(verifier) are built. A button starts a GitHub Actions job, a real browser on that machine
+Stages 1 to 4 are built: deployment proof, demo shop with planted bugs,
+verifier, and the agent. The agent has been tested with a scripted stand-in
+for the model. It has not yet been run with a real AI model. A button starts a GitHub Actions job, a real browser on that machine
 opens a test page, and the screenshot comes back through signed callbacks.
 No AI yet. The agent arrives in Stage 4.
 
@@ -35,6 +36,26 @@ npm run shop -- --bugs=coupon-not-restored   # one bug on
 
 Flags: `coupon-not-restored`, `quantity-subtotal-stale`,
 `search-trailing-space`, `out-of-stock-addable`, `cart-lost-on-refresh`.
+
+## Run the agent on one report
+
+Needs an LLM. Create a file named `.env` in the repo root (it is ignored by
+git) with:
+
+```text
+LLM_PROVIDER=groq
+LLM_MODEL=openai/gpt-oss-120b
+GROQ_API_KEY=your-key-here
+```
+
+Then:
+
+```bash
+npm run agent -- --bug=coupon-total
+```
+
+It prints the plan, each action and the verdict, and saves the full trace,
+a screenshot per step and the generated test under `packages/agent/.runs/`.
 
 ## Check the code
 

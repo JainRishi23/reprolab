@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { CALLBACK_MAX_SKEW_SECONDS } from './schemas.js';
+import { CALLBACK_MAX_SKEW_SECONDS } from './limits.js';
 
 /**
  * Signing for runner callbacks.

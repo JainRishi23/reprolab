@@ -117,3 +117,45 @@ moment. Be honest if asked: I tried the test without that wait and it still
 passed 5 of 5 times on my computer. I kept it as a precaution, because that
 kind of failure depends on timing and would appear as a flaky test on a
 slower machine.
+
+## Stage 4 - Agent
+
+**1. What stops the agent from doing something it should not, for example
+if a web page tells it to?**
+I do not rely on the prompt for that. Three hard limits do the work. First,
+the model's reply must match a Zod schema with exactly seven action types,
+and a `goto` can only take a path inside the shop. Anything else is rejected
+before it runs. Second, the browser is locked to the shop at the network
+level, so even a link or redirect cannot leave. Third, the model never
+writes code: it picks element ids and values, and fixed code does the rest.
+So the worst a malicious page can do is waste one run.
+
+**2. How do you handle an LLM that returns bad JSON or hits rate limits?**
+Bad JSON: the reply is parsed and checked with Zod. If it fails, the model
+is told what was wrong and asked again, at most twice. After three failures
+the run ends as an error. Rate limits: the Groq provider keeps a minimum gap
+between requests, reads the "tokens left this minute" headers and waits if
+the next request will not fit, and on a 429 it waits for as long as the
+`retry-after` header says. If the waiting adds up to more than five
+minutes, the run ends as an error instead of hanging.
+
+**3. Why LangGraph for what is basically a loop?**
+The loop has four steps with one exit: make a plan, observe the page, decide
+one action, act, and go back to observe until there is an outcome. As a
+graph, each step is a small node that returns only the state it changes,
+and the single exit is one conditional edge. That makes the limits easy to
+see and to test. Honestly, a plain `while` loop would also work at this
+size. The graph pays off if I add branches later, such as a recovery step.
+
+**Bonus: how do you test an AI agent without calling an AI?**
+The model sits behind a one-method interface. In tests I plug in a scripted
+stand-in: a function that reads the prompt and returns the text a model
+might write. Like a real model, it has to read element ids out of the page
+snapshot in the prompt. That makes the whole loop repeatable, and it lets me
+test things a real model rarely does, like writing nonsense three times or
+asking for another website. I never call those runs AI results: every result
+records which provider and model produced it.
+
+**Bonus: be ready for "did the real model work?"**
+Say what is true at the time. As of the Stage 4 commit, the agent had only
+been run with the scripted stand-in, because no API key was set up yet.
