@@ -3,9 +3,10 @@
 Click-by-click steps to put ReproLab on the internet for free. Do them in this
 order, because later steps need addresses from earlier ones.
 
-Button and menu names were checked against the official docs on 2026-12-24.
-Dashboards change, so a label may differ slightly. If a step does not match
-what you see, stop and ask.
+Steps 1 to 8 were followed for real on 2026-12-25 and corrected to match what
+each screen showed that day. Step 9 (Groq) was only checked against the
+official docs on 2026-12-24. Dashboards change, so a label may differ
+slightly. If a step does not match what you see, stop and ask.
 
 **If any service asks for a credit card or payment, stop.** Everything here
 should be free. Tell Claude what it asked for.
@@ -49,25 +50,37 @@ This token lets the API start the workflow, and nothing else.
    the runner". Make a new token and update it in Render.)
 5. **Repository access**: choose **Only select repositories**, then pick
    `JainRishi23/reprolab`.
-6. **Permissions** -> **Repository permissions** -> find **Actions** and set it
-   to **Read and write**. Leave everything else as it is.
+6. Under **Permissions**, click **Add permissions** and tick **Actions**. It
+   is added as "Read-only". Click that **Access** box next to Actions and
+   choose **Read and write**. Leave everything else as it is. (**Metadata:
+   Read-only** is added by GitHub on its own. That is normal.)
 7. Click **Generate token**. Copy the token (it starts with `github_pat_`)
    into your note. GitHub shows it only once.
 
 ## Step 3 - Create the database (MongoDB Atlas)
 
 1. Go to <https://www.mongodb.com/cloud/atlas/register> and sign up.
-2. Create a cluster and choose the **Free** option.
+2. Click **Create** to make a cluster. **Atlas pre-selects a paid cluster
+   (M10).** Click the **Free** card and check the price box says `$0/hour`.
+   - Name: `reprolab`.
+   - Untick **Preload sample dataset** (it would use most of the free space)
+     and **Automate security setup**.
    - Provider: **AWS**. Region: **Oregon (us-west-2)**, the same region as the
      API, so they talk to each other quickly.
-   - Name: `reprolab`.
-3. Create a database user when asked:
+   - Click **Create Deployment**.
+3. A "Connect to reprolab" box opens. Under "Add a connection IP address",
+   click **Add a Different IP Address**, type `0.0.0.0/0` and click **Add IP
+   Address**. This is temporary. Step 5 replaces it with Render's addresses.
+4. In the same box, create the database user:
    - Username: `reprolab-api`.
-   - Click **Autogenerate Secure Password** and copy the password to your note.
-4. For network access, add the IP address `0.0.0.0/0` for now. Step 5 replaces
-   it with Render's addresses.
-5. Click **Connect** -> **Drivers** and copy the connection string. It looks
-   like `mongodb+srv://reprolab-api:<db_password>@reprolab.xxxxx.mongodb.net/`.
+   - Password: make one in PowerShell with
+     `node -e "console.log(require('crypto').randomBytes(18).toString('hex'))"`.
+     Letters and digits only, because symbols such as `@` or `/` break a
+     connection string. Copy it to your note, paste it into the box.
+   - Click **Create Database User**.
+5. Click **Choose a connection method** -> **Drivers** and copy the connection
+   string. It looks like
+   `mongodb+srv://reprolab-api:<db_password>@reprolab.xxxxx.mongodb.net/`.
 6. Edit it in your note:
    - replace `<db_password>` with the real password
    - add `reprolab` after the last slash, so it ends
@@ -76,9 +89,12 @@ This token lets the API start the workflow, and nothing else.
 ## Step 4 - Deploy the API (Render)
 
 1. Go to <https://dashboard.render.com/register> and sign up with GitHub.
-2. Click **New** -> **Blueprint**.
-3. Connect the `JainRishi23/reprolab` repository. Render reads `render.yaml`
-   from it and shows one service, `reprolab-api`, on the **Free** plan.
+2. Skip the welcome questions. Click **New** -> **Blueprint**.
+3. Under **GitHub**, click **Connect account** and approve it on GitHub. When
+   GitHub asks which repositories, choose **Only select repositories** and
+   pick `JainRishi23/reprolab`. Back on Render, click **Connect** next to
+   `reprolab`. Give the Blueprint the name `reprolab`. Render reads
+   `render.yaml` and shows one service, `reprolab-api`.
 4. Render asks for four values:
    - `MONGODB_URI`: the connection string from Step 3
    - `RUNNER_CALLBACK_SECRET`: the secret from Step 1
@@ -106,9 +122,14 @@ This token lets the API start the workflow, and nothing else.
 
 1. Go to <https://vercel.com/signup> and sign up with GitHub. Choose the
    **Hobby** plan.
-2. Click **Add New** -> **Project** and import `JainRishi23/reprolab`.
-3. Set **Root Directory** to `apps/web`. The framework should show as Vite.
-   Leave the build settings alone: they come from `apps/web/vercel.json`.
+2. Click **Add New** -> **Project**, choose **GitHub**, and click **Install**
+   to give Vercel access to `JainRishi23/reprolab` only. Then click **Import**
+   next to `reprolab`.
+3. Vercel sees three apps and offers to deploy them together as "Services".
+   Do not do that. In the list, find **web** and click **Import single
+   project**. **Root Directory** must now show `apps/web` and the preset
+   **Vite**. Leave the build settings alone: they come from
+   `apps/web/vercel.json`.
 4. Open **Environment Variables** and add one:
    - Name: `VITE_API_BASE_URL`
    - Value: the API address from Step 4, with no slash at the end
@@ -118,9 +139,10 @@ This token lets the API start the workflow, and nothing else.
 
 ## Step 7 - Tell the API where the web app lives
 
-1. In Render, open the service -> **Environment**.
-2. Change `WEB_ORIGIN` to the web address from Step 6, with no slash at the end.
-3. Click **Save, rebuild, and deploy** (or the save option that redeploys).
+1. In Render, open the service -> **Environment** and click **Edit**.
+2. Click in the `WEB_ORIGIN` value box. The old value appears. Select all of
+   it and type the web address from Step 6, with no slash at the end.
+3. Click **Save, rebuild, and deploy**.
 
 ## Step 8 - Give the runner its settings (GitHub)
 

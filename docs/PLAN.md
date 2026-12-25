@@ -578,6 +578,26 @@ Chromium. Nothing about the database or the browser is faked.
 5. Atlas deletes expired documents (TTL indexes) on the free cluster.
 6. How long a real run takes from click to screenshot.
 
+### Checked on the live deployment (2026-12-25)
+
+The site went live at <https://reprolab-six.vercel.app> with the API at
+`https://reprolab-api.onrender.com`. One deployment check was run there.
+
+| # | Result |
+|---|---|
+| 1 | **Confirmed.** The API started the workflow with that token. |
+| 2 | **Confirmed.** The run page linked to the real GitHub Actions run. |
+| 3 | **Partly.** The page showed "Live stream" 7 seconds in, and the steps arrived without a reload. Whether it stayed on the stream for the whole run, or fell back to polling, was not checked. |
+| 4 | Not checked yet. |
+| 5 | Not checked yet. It needs a run older than 7 days. |
+| 6 | **51 seconds** for the deployment check, from click to "Passed" with a screenshot. A bug-report run has not been timed. |
+
+Also confirmed live: `/api/health` returns `{"ok":true}`, an unsigned
+callback gets 401, and the API sends the web app's address in its CORS header.
+Atlas accepts connections only from Render's two Oregon address ranges. Those
+ranges are shared by all Render customers in that region, so the database
+password is still what protects the data.
+
 ---
 
 ## Part D - Stage 2 as built
@@ -840,9 +860,10 @@ The second command needs the `.env` file described in the README.
 Built on 2026-12-25. Done-when: "a visitor can complete the full flow on the
 live URL".
 
-**Honest status: built and working on a local machine. Not deployed, and not
-yet run with a real AI model.** Both need accounts that only the owner can
-create ([SETUP.md](SETUP.md)). Locally, picking a report starts a run, the
+**Honest status: built, and deployed on 2026-12-25 (see the end of Part C).
+Not yet run with a real AI model**, so no visitor has completed a bug-report
+run on the live URL. That needs a Groq key that only the owner can create
+([SETUP.md](SETUP.md)). Locally, picking a report starts a run, the
 page follows it live, and without an AI key the run ends with the plain
 error "The AI model is not set up on the runner".
 
@@ -989,10 +1010,10 @@ Measured on 2026-12-25 on the owner's computer.
 | Flag grid at the API level | 6 flows x 6 shops = 36 runs. Each flow is wrong only under its own flag. |
 | One full local run, scripted model | 32 seconds: explore, record video, 6 verification runs |
 | Size of that recording | 510 KB: 8 screenshots, a 6-second video, logs |
-| CI on GitHub | Passed for the Stage 1 commit. Later stages have not been pushed. |
+| CI on GitHub | Passed for all six stages (pushed on 2026-12-25), in about 4 minutes |
 | Runs with a real AI model | **0** |
 | Agent accuracy with a real model | **Not measured** |
-| Runs on the live site | **0. It is not deployed.** |
+| Runs on the live site | **1 deployment check (no AI): passed in 51 seconds. 0 bug-report runs.** |
 
 ### Failures and corrections, in the open
 
@@ -1007,6 +1028,7 @@ Things that went wrong or were wrong while building this.
 | A doc claimed a test "failed without the wait step" | Trying it: it passed 5 of 5 times | The doc now says the wait is a precaution |
 | A commit carried an AI co-author line | The owner saw it on GitHub | Rewritten. A rule now forbids it. |
 | The Stage 0 plan assumed TypeScript 7 | The lint tooling refused it | Pinned to 6.0.3 |
+| The setup guide was a day old and already wrong | Deploying for real: GitHub had moved token permissions behind a button, Atlas pre-selected a paid cluster, and Vercel offered to deploy all three apps | SETUP.md rewritten from what the screens really show |
 
 ### What is still open
 
@@ -1014,8 +1036,8 @@ Everything below needs the owner. None of it can be done from here.
 
 | # | What | Why it matters | How |
 |---|---|---|---|
-| 1 | **Push the branches** | Nothing after Stage 1 is on GitHub | Say "push" |
-| 2 | **Deploy** | Stages 1 and 5 are only "done" on the live URL | [SETUP.md](SETUP.md), about an hour |
+| 1 | ~~Push the branches~~ | Done on 2026-12-25 | |
+| 2 | ~~Deploy~~ | Done on 2026-12-25. Stage 1 is now "done" on the live URL. Stage 5 still needs item 3. | |
 | 3 | **Get a Groq key and read its free limits** | The plan assumes 10 requests and 8,000 tokens a minute, 100 requests and 200,000 tokens a day. If the real numbers differ, the pacing and the daily cap change. | SETUP.md, step 9 |
 | 4 | **Run the agent with a real model** | Stage 4 is only "done" when a real model reproduces bug 1. The prompts have never met a real model, so expect some tuning. | `npm run agent -- --bug=coupon-total` |
 | 5 | **Run the benchmark** | There are no accuracy numbers yet | `npm run benchmark`, over several days |

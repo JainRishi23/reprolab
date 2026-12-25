@@ -14,10 +14,10 @@ Be clear about what is and is not done before you rely on anything here.
 | | State |
 |---|---|
 | Code for all six stages | Built and committed |
-| Automated tests | 557 tests pass on the author's computer. CI passed for Stage 1, the only stage pushed so far. |
+| Automated tests | 557 tests pass on the author's computer and in CI on GitHub (all six stages). |
 | Whole pipeline, run locally | Works, with a script standing in for the AI model |
 | Run with a real AI model | **Not done yet.** Needs a Groq API key. |
-| Deployed to the internet | **Not done yet.** Needs accounts. See [docs/SETUP.md](docs/SETUP.md). |
+| Deployed to the internet | **Yes, since 2026-12-25:** <https://reprolab-six.vercel.app>. The deployment check (no AI) passed there in 51 seconds. Bug-report runs on the live site still need the Groq key. |
 | Benchmark numbers | **None yet.** The Benchmark page is empty until real runs exist. |
 
 The one recorded run that ships with the site was made with a fixed script
