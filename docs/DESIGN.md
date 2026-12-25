@@ -134,7 +134,7 @@ Every button and link that can be tapped is at least 44 px tall.
   progress while running), the report and plan, then the long timeline. The
   markup is in that same order, so the keyboard and screen readers follow what
   the eye sees.
-- **Run history**: a table on a wide screen, a list of small blocks on a
+- **Run history and Benchmark**: a table on a wide screen, a list of small blocks on a
   phone. No sideways scrolling.
 
 ## Motion

@@ -97,7 +97,32 @@ function Results({ data }: { data: NonNullable<Benchmark> }) {
         </dl>
       </div>
 
-      <div className="overflow-x-auto rounded-panel border border-line bg-surface">
+      {/* A phone has no room for seven columns, so each report becomes a small block. */}
+      <ul className="divide-y divide-line rounded-panel border border-line bg-surface sm:hidden">
+        {rows.map(({ row, summary }) => (
+          <li key={row.bugId} className="space-y-2 p-4">
+            <p className="font-semibold">{findBug(row.bugId).title}</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt className={MUTED}>Right answer</dt>
+              <dd>{row.expected === 'REPRODUCED' ? 'Reproduced' : 'Not reproduced'}</dd>
+              <dt className={MUTED}>Correct</dt>
+              <dd className="font-semibold tabular-nums">
+                {summary.correct} of {summary.total}
+              </dd>
+              <dt className={MUTED}>Flaky</dt>
+              <dd className="tabular-nums">{summary.flaky}</dd>
+              <dt className={MUTED}>Errors</dt>
+              <dd className="tabular-nums">{summary.errors}</dd>
+              <dt className={MUTED}>Average actions</dt>
+              <dd className="tabular-nums">{summary.avgActions}</dd>
+              <dt className={MUTED}>Average time</dt>
+              <dd className="tabular-nums">{summary.avgSeconds}&nbsp;s</dd>
+            </dl>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-panel border border-line bg-surface sm:block">
         <table className="w-full min-w-[42rem] text-left text-sm">
           <caption className="sr-only">Benchmark results per bug report</caption>
           <thead className={`border-b border-line ${MUTED}`}>
