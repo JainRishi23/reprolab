@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { findBug, type RunView } from '@reprolab/shared';
+import { ProofGrid } from '../components/ProofGrid';
 import { RunDetails } from '../components/RunDetails';
 import {
   Callout,
@@ -19,6 +20,76 @@ type ListState =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; entries: RecordedEntry[] };
+
+/** One recording: the last page the agent saw, what was reported, and the proof. */
+function RecordedCard({ entry }: { entry: RecordedEntry }) {
+  const [view, setView] = useState<RunView | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadRecordedRun(entry.name)
+      .then((loaded) => {
+        if (!cancelled) setView(loaded);
+      })
+      .catch(() => {
+        // The card still works without its picture. The run's own page says what is wrong.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.name]);
+
+  const lastStep = view?.steps.findLast((step) => step.hasScreenshot);
+  const verification = view?.verification ?? null;
+
+  return (
+    <li className="relative grid overflow-hidden rounded-field bg-surface transition-colors duration-200 hover:bg-sunken lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="bg-field p-4 sm:p-8">
+        <div className="aspect-video overflow-hidden rounded-control bg-surface">
+          {lastStep && (
+            <img
+              src={recordedSource(entry.name).screenshotUrl(lastStep.number)}
+              alt=""
+              width={1280}
+              height={720}
+              className="size-full animate-appear object-cover"
+            />
+          )}
+        </div>
+      </div>
+      <div className="flex flex-col items-start gap-6 p-6 sm:p-8">
+        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+          <Link
+            to={`/recorded/${entry.name}`}
+            className="underline decoration-line-strong decoration-1 underline-offset-4 after:absolute after:inset-0"
+          >
+            {findBug(entry.bugId).title}
+          </Link>
+        </h2>
+        <StatusBadge status={entry.status} />
+        {/* Empty rings hold the place until the run has loaded. */}
+        <ProofGrid
+          size="md"
+          bugOn={verification?.bugOn ?? []}
+          bugOff={verification?.bugOff ?? []}
+        />
+        <dl className={`mt-auto grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm ${MUTED}`}>
+          <dt>Recorded</dt>
+          <dd className="tabular-nums">{formatWhen(entry.recordedAt)}</dd>
+          <dt>Model</dt>
+          <dd>
+            {isScripted(entry.llmProvider) ? (
+              'A scripted stand-in. No AI was used.'
+            ) : (
+              <span translate="no" className="font-mono text-xs">
+                {entry.llmModel ?? 'none'}
+              </span>
+            )}
+          </dd>
+        </dl>
+      </div>
+    </li>
+  );
+}
 
 /** The list of recorded runs. Plain files, so it works with the API down. */
 export function RecordedListPage() {
@@ -40,7 +111,7 @@ export function RecordedListPage() {
   }, []);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10 sm:space-y-14">
       <PageHeader title="Recorded runs">
         Real runs, saved as files with this site. They load at once and do not need the server,
         so they work even when it is asleep. Each one is a replay and is labelled
@@ -66,38 +137,9 @@ export function RecordedListPage() {
         </EmptyState>
       )}
       {state.status === 'ready' && state.entries.length > 0 && (
-        <ul className="divide-y divide-line rounded-panel border border-line bg-surface">
+        <ul className="animate-appear space-y-6">
           {state.entries.map((entry) => (
-            <li
-              key={entry.name}
-              className="grid gap-x-8 gap-y-2 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6"
-            >
-              <div className="space-y-1">
-                <p>
-                  <Link
-                    to={`/recorded/${entry.name}`}
-                    className={`inline-flex min-h-11 items-center text-lg font-semibold ${LINK}`}
-                  >
-                    {findBug(entry.bugId).title}
-                  </Link>
-                </p>
-                <dl className={`grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm ${MUTED}`}>
-                  <dt>Recorded</dt>
-                  <dd className="tabular-nums">{formatWhen(entry.recordedAt)}</dd>
-                  <dt>Model</dt>
-                  <dd>
-                    {isScripted(entry.llmProvider) ? (
-                      'A scripted stand-in. No AI was used.'
-                    ) : (
-                      <span translate="no" className="font-mono text-xs">
-                        {entry.llmModel ?? 'none'}
-                      </span>
-                    )}
-                  </dd>
-                </dl>
-              </div>
-              <StatusBadge status={entry.status} />
-            </li>
+            <RecordedCard key={entry.name} entry={entry} />
           ))}
         </ul>
       )}

@@ -5,7 +5,17 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/playwright-report/**'],
+    // `.runs` holds files the agent and the verifier write while they work:
+    // traces, and a generated test per run. They are git-ignored output, not
+    // source. A run that is cut short leaves its folder behind, and that must
+    // not break the lint step.
+    ignores: [
+      '**/dist/**',
+      '**/node_modules/**',
+      '**/coverage/**',
+      '**/playwright-report/**',
+      '**/.runs/**',
+    ],
   },
 
   js.configs.recommended,

@@ -111,6 +111,81 @@ export function PlayIcon(props: IconProps) {
   );
 }
 
+export function PauseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M7 5v10M13 5v10" />
+    </Icon>
+  );
+}
+
+export function ChevronIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5.5 8l4.5 4.5L14.5 8" />
+    </Icon>
+  );
+}
+
+export function RestartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 10a5.5 5.5 0 105.5-5.5H5.5M8 2L5.5 4.5 8 7" />
+    </Icon>
+  );
+}
+
+export function HomeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3.75 9L10 3.75 16.25 9v7.25h-4.5v-4.5h-3.5v4.5h-4.5V9z" />
+    </Icon>
+  );
+}
+
+export function HistoryIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 5.5h12M4 10h12M4 14.5h7" />
+    </Icon>
+  );
+}
+
+export function BenchmarkIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 16v-4.5M10 16V4M15.5 16V8" />
+    </Icon>
+  );
+}
+
+export function FlowIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="5" cy="5" r="1.75" />
+      <circle cx="15" cy="15" r="1.75" />
+      <path d="M5 6.75V12a3 3 0 003 3h5.25" />
+    </Icon>
+  );
+}
+
+/**
+ * Icons that trade places, such as play and pause. All of them stay on the
+ * page in one spot, so one fades out while the next fades in, and a quick
+ * second click simply turns the change around.
+ */
+export function IconSwap({ shown, icons }: { shown: number; icons: readonly ReactNode[] }) {
+  return (
+    <span className="grid shrink-0 place-items-center">
+      {icons.map((icon, index) => (
+        <span key={index} className={`icon-swap ${index === shown ? '' : 'icon-swap-hidden'}`}>
+          {icon}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /**
  * The mark: the six test runs that decide a verdict. Three that fail with the
  * bug on, three that pass with it off.
@@ -119,14 +194,14 @@ export function LogoMark({ className = 'h-5 w-[1.875rem]' }: IconProps) {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 30 20" className={`shrink-0 ${className}`}>
       <g fill="var(--bad)">
-        <rect x="0" y="0" width="8" height="8" rx="1.5" />
-        <rect x="11" y="0" width="8" height="8" rx="1.5" />
-        <rect x="22" y="0" width="8" height="8" rx="1.5" />
+        <circle cx="4" cy="4" r="4" />
+        <circle cx="15" cy="4" r="4" />
+        <circle cx="26" cy="4" r="4" />
       </g>
       <g fill="var(--good)">
-        <rect x="0" y="12" width="8" height="8" rx="1.5" />
-        <rect x="11" y="12" width="8" height="8" rx="1.5" />
-        <rect x="22" y="12" width="8" height="8" rx="1.5" />
+        <circle cx="4" cy="16" r="4" />
+        <circle cx="15" cy="16" r="4" />
+        <circle cx="26" cy="16" r="4" />
       </g>
     </svg>
   );

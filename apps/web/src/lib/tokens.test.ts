@@ -39,6 +39,14 @@ const TEXT_PAIRS: [string, string][] = [
   ['warn', 'bg'],
   ['warn', 'surface'],
   ['warn', 'warn-soft'],
+  // Text on the plum bench, and on its pressed rows.
+  ['on-field', 'field'],
+  ['on-field', 'field-deep'],
+  ['on-field-2', 'field'],
+  ['on-field-2', 'field-deep'],
+  // The picked step and the play button.
+  ['field', 'accent'],
+  ['field', 'on-field'],
 ];
 
 /** Shapes that carry meaning without text: control borders, empty proof cells. */

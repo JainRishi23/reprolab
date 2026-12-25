@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { BUG_CATALOG, type Bug, type RunView } from '@reprolab/shared';
 import { ProofGrid } from '../components/ProofGrid';
+import { RunPlayer, RunPlayerPlaceholder } from '../components/RunPlayer';
 import { ServerLine } from '../components/ServerLine';
-import { PlayIcon } from '../components/icons';
-import { Callout, LINK, MEASURE, MUTED, StatusBadge, buttonClass } from '../components/ui';
+import { ChevronIcon } from '../components/icons';
+import { Callout, LINK, MEASURE, MUTED, buttonClass } from '../components/ui';
 import { useServerStatus } from '../hooks/useServerStatus';
 import { ApiRequestError, createRun } from '../lib/api';
 import { loadRecordedIndex, loadRecordedRun } from '../lib/recorded';
-import { formatWhen, statusLook, titleOf } from '../lib/runText';
+import { formatWhen, titleOf } from '../lib/runText';
+import { recordedSource } from '../lib/source';
 import { Link, navigate } from '../router';
 
 interface StartProblem {
@@ -48,59 +50,54 @@ function useFeaturedRun(): Featured | 'loading' | 'none' {
 }
 
 /**
- * The opening figure: the six test runs of a real recorded run.
+ * The opening picture: a real recorded run that plays itself, step by step,
+ * and ends with the six test runs that decided it.
  *
- * It shows the site's whole idea in one picture, with real data. If there is
- * no recording, it shows the same grid as a labelled example instead.
+ * If there is no recording, it shows how a verdict is decided, labelled as an
+ * example. Nothing here is made up to look like a run.
  */
-function ProofFigure({ featured }: { featured: Featured | 'loading' | 'none' }) {
-  const real = typeof featured === 'object' && featured.view.verification !== null ? featured : null;
-  const verification = real?.view.verification ?? null;
-
-  return (
-    <figure className="relative overflow-hidden rounded-panel border border-line bg-surface shadow-float">
-      <div aria-hidden="true" className="graph-paper absolute inset-0 opacity-45" />
-      <div className="relative space-y-5 p-6 sm:p-8">
-        <figcaption className="space-y-1">
-          <p className={`text-sm ${MUTED}`}>
-            {real
-              ? `Recorded run from ${formatWhen(real.view.createdAt)}`
-              : featured === 'loading'
-                ? 'Loading a recorded run…'
-                : 'An example of a reproduced bug'}
-          </p>
-          <p className="text-lg font-semibold">
-            {real ? titleOf(real.view) : 'How a verdict is decided'}
-          </p>
+function Opening({ featured }: { featured: Featured | 'loading' | 'none' }) {
+  if (typeof featured === 'object') {
+    return (
+      <figure className="space-y-4">
+        <RunPlayer
+          view={featured.view}
+          source={recordedSource(featured.name)}
+          showVerdict
+          autoPlay
+        />
+        <figcaption className={`px-1 text-sm ${MUTED}`}>
+          Recorded run from {formatWhen(featured.view.createdAt)}: &ldquo;{titleOf(featured.view)}
+          &rdquo;. A replay of real steps, not a live run.
         </figcaption>
-
-        {featured === 'loading' ? (
-          <ProofGrid bugOn={[]} bugOff={[]} />
-        ) : verification ? (
-          <ProofGrid bugOn={verification.bugOn} bugOff={verification.bugOff} animate />
-        ) : (
-          <ProofGrid
-            bugOn={['assertion_fail', 'assertion_fail', 'assertion_fail']}
-            bugOff={['pass', 'pass', 'pass']}
-            animate
-          />
-        )}
-
-        <div className="space-y-2">
-          {real && (
-            <p>
-              <StatusBadge status={real.view.status} />
-            </p>
-          )}
-          <p className="max-w-[46ch] text-sm">
-            {real
-              ? statusLook(real.view.status).meaning
-              : 'The test must fail 3 times with the bug switched on and pass 3 times with it off.'}{' '}
-            Six real test runs decide. The AI does not get a vote.
-          </p>
-        </div>
+      </figure>
+    );
+  }
+  if (featured === 'loading') {
+    return (
+      <div className="space-y-4">
+        <RunPlayerPlaceholder steps={8} />
+        <p role="status" className={`px-1 text-sm ${MUTED}`}>
+          Loading a recorded run…
+        </p>
       </div>
-    </figure>
+    );
+  }
+  return (
+    <div className="grid min-h-96 place-items-center rounded-field bg-field p-6 text-on-field lg:min-h-[36rem]">
+        <figure className="space-y-6">
+          <div className="rounded-panel bg-surface p-6 text-ink sm:p-8">
+            <ProofGrid
+              bugOn={['assertion_fail', 'assertion_fail', 'assertion_fail']}
+              bugOff={['pass', 'pass', 'pass']}
+            />
+          </div>
+          <figcaption className="max-w-[40ch] text-sm">
+            An example of a reproduced bug. The test must fail 3 times with the bug switched on
+            and pass 3 times with it off.
+          </figcaption>
+        </figure>
+    </div>
   );
 }
 
@@ -137,97 +134,119 @@ export function HomePage() {
   };
 
   return (
-    <div className="space-y-12 sm:space-y-16">
-      <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
-        <div className="space-y-6">
+    <div className="space-y-24 sm:space-y-36">
+      <section className="space-y-10 sm:space-y-14">
+        <div className="grid items-end gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <h1
             id="page-title"
             tabIndex={-1}
-            className="max-w-[16ch] text-4xl font-semibold tracking-tight sm:text-5xl"
+            className="display max-w-[13ch] text-4xl sm:text-5xl"
           >
             Turn a bug report into a failing test
           </h1>
-          <p className={`text-lg ${MUTED} max-w-[56ch]`}>
-            Pick a bug report. An AI agent uses a demo shop like a real visitor, one action at a
-            time, until it sees the bug. It then hands over a Playwright test, and that test is
-            run 3 times with the bug switched on and 3 times with it off.
-          </p>
-          {/* The recording is the main action: it always works, and live runs are rationed. */}
-          <Link to={recordedTo} className={buttonClass('primary')}>
-            <PlayIcon className="size-4" />
-            Watch a recorded run
-          </Link>
+          <div className="space-y-6">
+            <p className={`text-lg ${MUTED} max-w-[52ch]`}>
+              An AI agent uses a demo shop like a real visitor until it sees the bug. It then
+              hands over a Playwright test, and six real test runs decide if it is right.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {/* The recording is the main action: it always works, and live runs are rationed. */}
+              <Link to={recordedTo} className={buttonClass('primary')}>
+                Open the recorded run
+              </Link>
+              <a href="#reports" className={buttonClass('secondary')}>
+                Start a live run
+              </a>
+            </div>
+          </div>
         </div>
-        <ProofFigure featured={featured} />
+        <Opening featured={featured} />
       </section>
 
-      <section aria-labelledby="reports-heading" className="space-y-5">
-        <div className="space-y-2">
-          <h2 id="reports-heading" className="text-2xl font-semibold tracking-tight">
-            Start a live run
+      <section
+        id="reports"
+        aria-labelledby="reports-heading"
+        className="grid items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+      >
+        <div className="space-y-5 lg:sticky lg:top-28">
+          <h2 id="reports-heading" className="display text-3xl">
+            Pick a bug report
           </h2>
-          <p className={`${MUTED} ${MEASURE}`}>
-            These six reports are the only inputs. You cannot type your own text or point the
-            agent at another site. One of them is false: the shop is right and the reporter is
-            wrong. A live run takes a few minutes, and the free AI budget allows about two a day.
-          </p>
+          <div className={`space-y-3 ${MUTED} max-w-[52ch]`}>
+            <p>
+              These six reports are the only inputs. You cannot type your own text or point the
+              agent at another site.
+            </p>
+            <p>
+              <strong className="font-semibold text-ink">One of them is false:</strong> the shop is
+              right and the reporter is wrong.
+            </p>
+            <p>
+              A live run takes a few minutes, and the free AI budget allows about two a day.
+            </p>
+          </div>
           <ServerLine status={server} />
         </div>
 
-        {problem && (
-          <Callout tone="warn" role="alert">
-            <p>{problem.message}</p>
-            {problem.activeRunId !== undefined && (
-              <p>
-                <Link to={`/runs/${problem.activeRunId}`} className={LINK}>
-                  Watch the run in progress
-                </Link>
-              </p>
-            )}
-          </Callout>
-        )}
+        <div className="min-w-0 space-y-4">
+          {problem && (
+            <Callout tone="warn" role="alert">
+              <p>{problem.message}</p>
+              {problem.activeRunId !== undefined && (
+                <p>
+                  <Link to={`/runs/${problem.activeRunId}`} className={LINK}>
+                    Watch the run in progress
+                  </Link>
+                </p>
+              )}
+            </Callout>
+          )}
 
-        <ul className="divide-y divide-line rounded-panel border border-line bg-surface">
-          {REPORTS.map((bug) => (
-            <li
-              key={bug.id}
-              className="grid gap-x-8 gap-y-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6"
-            >
-              <div className="space-y-1.5">
-                <h3 className="text-lg font-semibold">{bug.title}</h3>
-                {/* The report is what a person wrote, so it is set as a quotation. */}
-                <blockquote className={`text-sm ${MUTED} ${MEASURE}`}>
-                  &ldquo;{bug.reportText}&rdquo;
-                </blockquote>
-              </div>
-              <button
-                type="button"
-                onClick={() => void start(bug)}
-                disabled={!canStart}
-                aria-busy={starting === bug.id}
-                aria-label={`Reproduce: ${bug.title}`}
-                className={`${buttonClass('secondary')} sm:min-w-32`}
-              >
-                {starting === bug.id ? 'Starting…' : 'Reproduce'}
-              </button>
-            </li>
-          ))}
-        </ul>
+          <ul className="divide-y divide-line border-y border-line">
+            {REPORTS.map((bug, index) => (
+              <li key={bug.id}>
+                {/* The shared name makes the browser close one report when another opens. */}
+                <details name="report" open={index === 0} className="report group">
+                  <summary className="flex min-h-18 cursor-pointer transition-colors duration-150 items-center justify-between gap-6 py-4 hover:text-brand">
+                    <h3 className="text-lg font-semibold tracking-tight sm:text-xl">{bug.title}</h3>
+                    <ChevronIcon className="size-5 transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] group-open:rotate-180" />
+                  </summary>
+                  <div className="space-y-5 pt-1 pb-7">
+                    {/* The report is what a person wrote, so it is set as a quotation. */}
+                    <blockquote className={`${MUTED} max-w-[60ch]`}>
+                      &ldquo;{bug.reportText}&rdquo;
+                    </blockquote>
+                    <button
+                      type="button"
+                      onClick={() => void start(bug)}
+                      disabled={!canStart}
+                      aria-busy={starting === bug.id}
+                      aria-label={`Reproduce: ${bug.title}`}
+                      className={buttonClass('primary')}
+                    >
+                      {starting === bug.id ? 'Starting…' : 'Reproduce this bug'}
+                    </button>
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       {CHECK && (
         <section
           aria-labelledby="check-heading"
-          className="grid gap-x-8 gap-y-4 border-t border-line pt-8 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+          className="grid gap-x-16 gap-y-6 rounded-field bg-sunken p-6 sm:p-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
         >
-          <div className="space-y-1.5">
-            <h2 id="check-heading" className="text-lg font-semibold">
-              {CHECK.title}
+          <div className="space-y-2">
+            <h2 id="check-heading" className="text-xl font-semibold tracking-tight">
+              Just want to see it work? Run the deployment check
             </h2>
-            <p className={`text-sm ${MUTED} ${MEASURE}`}>
+            <p className={`${MUTED} ${MEASURE}`}>
               A quick test of the pipeline with no AI. A GitHub Actions job opens a test page in a
-              real browser and sends a screenshot back through a signed message. It takes about a
-              minute and does not use the AI budget.
+              real browser and sends back a screenshot. It takes about a minute and does not use
+              the AI budget.
             </p>
           </div>
           <button

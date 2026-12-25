@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCleanProof, proofCells, proofSentence } from './proof';
+import { isCleanProof, proofCells, proofCount, proofSentence } from './proof';
 
 describe('proofCells', () => {
   it('gives three pending cells before anything has run', () => {
@@ -58,5 +58,19 @@ describe('isCleanProof', () => {
     expect(isCleanProof(fails, ['pass', 'pass', 'assertion_fail'])).toBe(false);
     expect(isCleanProof(['assertion_fail', 'assertion_fail'], passes)).toBe(false);
     expect(isCleanProof(fails, [])).toBe(false);
+  });
+});
+
+describe('proofCount', () => {
+  it('says how a row went', () => {
+    expect(proofCount(['assertion_fail', 'assertion_fail', 'assertion_fail'])).toBe('Failed 3 of 3');
+    expect(proofCount(['pass', 'pass', 'pass'])).toBe('Passed 3 of 3');
+    expect(proofCount(['assertion_fail', 'pass', 'assertion_fail'])).toBe('Failed 2 of 3');
+    expect(proofCount([])).toBe('Not run yet');
+  });
+
+  it('never counts a broken run as a failure', () => {
+    expect(proofCount(['assertion_fail', 'crash', 'assertion_fail'])).toBe('Broke 1 of 3');
+    expect(proofCount(['setup_fail', 'setup_fail', 'setup_fail'])).toBe('Broke 3 of 3');
   });
 });

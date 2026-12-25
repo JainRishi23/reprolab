@@ -47,6 +47,18 @@ function countSentence(prefix: string, outcomes: readonly TestOutcome[]): string
   return `${prefix}: ${parts.join(', ')}, of ${String(outcomes.length)}.`;
 }
 
+/** One row in a few words, shown next to its marks: "Failed 3 of 3". */
+export function proofCount(outcomes: readonly TestOutcome[]): string {
+  if (outcomes.length === 0) return 'Not run yet';
+  const total = String(outcomes.length);
+  const cells = outcomes.map(cellFor);
+  const count = (state: ProofState): number => cells.filter((cell) => cell.state === state).length;
+  // A broken run is never counted as a failure of the assertion.
+  if (count('broken') > 0) return `Broke ${String(count('broken'))} of ${total}`;
+  if (count('fail') > 0) return `Failed ${String(count('fail'))} of ${total}`;
+  return `Passed ${String(count('pass'))} of ${total}`;
+}
+
 /**
  * The whole grid as text, for screen readers.
  * "With the bug on: 3 failed on the assertion, of 3. With the bug off: 3 passed, of 3."

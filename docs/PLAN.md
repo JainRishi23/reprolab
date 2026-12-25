@@ -1152,3 +1152,9 @@ npx vitest run --project web    # the colour and proof grid tests
 Things to try: the theme button (top right), a narrow window, the Tab key
 through a page, and "Run deployment check" to watch a run go from queued to
 passed.
+
+### The second redesign
+
+Later the same day the site was redesigned again around a replay of the real
+recorded run. Only `apps/web` and the docs changed. [DESIGN.md](DESIGN.md)
+describes the site as it is now.

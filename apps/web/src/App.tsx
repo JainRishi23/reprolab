@@ -27,7 +27,7 @@ function pageFor(path: string) {
     <div className="space-y-4">
       <PageHeader title="Page not found">There is nothing at this address.</PageHeader>
       <p>
-        <Link to="/" className={LINK}>
+        <Link to="/" className={`inline-flex min-h-11 items-center ${LINK}`}>
           Back to the home page
         </Link>
       </p>
@@ -46,7 +46,7 @@ export function App() {
       firstRender.current = false;
       return;
     }
-    document.getElementById('page-title')?.focus();
+    document.getElementById('page-title')?.focus({ preventScroll: true });
   }, [path]);
 
   return <Layout>{pageFor(path)}</Layout>;

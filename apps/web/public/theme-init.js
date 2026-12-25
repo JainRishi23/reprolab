@@ -10,7 +10,7 @@
     document.documentElement.classList.toggle('dark', dark);
     // The browser's own bar takes the colour of the site's top bar.
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#161f33' : '#ffffff');
+    if (meta) meta.setAttribute('content', dark ? '#160e14' : '#f8f5f7');
   } catch {
     // Storage can be blocked. The page then follows the system setting.
   }

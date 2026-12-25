@@ -248,8 +248,11 @@ real problems too: grey text at 4.1:1 contrast, menu links 32 px tall, lines
 of about 110 characters. For the redesign I picked one idea and built around
 it. The product's whole point is that six real test runs decide a verdict,
 three with the bug on and three with it off. So I drew those six runs as a
-two-by-three grid and made it the logo, the opening figure on the home page
-and the verdict on every run. Everything else is deliberately quiet.
+two-by-three grid and made it the logo and the verdict on every run. A second
+pass the same day added a replay: the home page plays the real recorded run
+step by step and ends on that grid, so the first thing a visitor sees is the
+product working, not a description of it. Everything else is deliberately
+quiet.
 
 **2. How do you know it is accessible?**
 Partly by test, partly by checking, and I say which is which. A unit test
@@ -262,12 +265,21 @@ colour alone: each has an icon with its own shape and a word. What I have not
 done is test with a real screen reader or at 200% zoom, and automated checks
 only find part of the problems.
 
-**3. Why is the brand colour blue when the old one was green?**
+**3. Why is the brand colour plum when the old one was green?**
 Because green and red already mean something on this site: a test run passed
 or failed. If the brand were green, a green button would read as a success
-message. Keeping the brand colour separate from the result colours means red
-and green are only ever used for evidence. It is a small rule, but it is the
-kind that keeps an interface from misleading people by accident.
+message. Plum is far from green, red and amber, so it is never mistaken for a
+result, and those three are only ever used for evidence. It is a small rule,
+but it is the kind that keeps an interface from misleading people by
+accident. The first redesign used cobalt blue for the same reason. The second
+changed the hue and kept the rule.
+
+**4. The home page plays a run by itself. Is that not just an animation?**
+It is a replay of a real run, and it says so underneath: "A replay of real
+steps, not a live run." Every screenshot, step and result in it comes from
+the recorded run's files. It plays once, only when it is on screen, has a
+pause button, and does not start at all if the visitor's system asks for
+reduced motion. Picking any step stops it and shows that step.
 
 **Bonus: you asked for a design skill that was not installed. Why?**
 One of the skills I asked for is a community project whose skill runs about

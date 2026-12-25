@@ -2,13 +2,11 @@ import { useEffect, useState } from 'react';
 import {
   ConsoleEntrySchema,
   NetworkEntrySchema,
-  describeAction,
   findBug,
   isFinalStatus,
   type ConsoleEntry,
   type NetworkEntry,
   type RunView,
-  type StepView,
   type TestOutcome,
 } from '@reprolab/shared';
 import { z } from 'zod';
@@ -24,9 +22,9 @@ import {
 import type { RunSource } from '../lib/source';
 import { isCleanProof } from '../lib/proof';
 import { ProofGrid } from './ProofGrid';
-import { CheckIcon, CopyIcon, ExternalIcon } from './icons';
+import { RunPlayer } from './RunPlayer';
+import { CheckIcon, CopyIcon, ExternalIcon, IconSwap } from './icons';
 import {
-  Badge,
   Callout,
   LINK,
   MEASURE,
@@ -37,6 +35,8 @@ import {
   buttonClass,
   type Tone,
 } from './ui';
+
+const SECTION_TITLE = 'display text-2xl sm:text-3xl';
 
 /** Ticks once a second while a run is going, so the elapsed time moves. */
 function useNow(active: boolean): number {
@@ -204,72 +204,23 @@ function FactsPanel({ view }: { view: RunView }) {
   );
 }
 
-function StepItem({ step, source }: { step: StepView; source: RunSource }) {
+/** What the browser did, as a replay. While a run is live it follows the newest step. */
+function Steps({ view, source }: { view: RunView; source: RunSource }) {
   return (
-    <li className="grid gap-x-6 gap-y-3 border-t border-line py-5 first:border-0 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div className="flex gap-3">
-        <span
-          aria-hidden="true"
-          className="flex size-[1.6875rem] shrink-0 items-center justify-center rounded-full bg-sunken text-xs font-semibold tabular-nums"
-        >
-          {step.number}
-        </span>
-        <div className="min-w-0 space-y-2 pt-0.5">
-          <p className="font-semibold break-words">
-            <span className="sr-only">Step {step.number}: </span>
-            {step.action ? describeAction(step.action) : step.summary}
-          </p>
-          {!step.ok && (
-            <p>
-              <Badge tone="warn">Did not work</Badge>
-            </p>
-          )}
-          {step.reason !== '' && (
-            <p className="text-sm">
-              <span className={`font-medium ${MUTED}`}>Why: </span>
-              {step.reason}
-            </p>
-          )}
-          {step.observation !== '' && (
-            <p className="text-sm">
-              <span className={`font-medium ${MUTED}`}>Result: </span>
-              {step.observation}
-            </p>
-          )}
-        </div>
-      </div>
-      {step.hasScreenshot && (
-        <img
-          src={source.screenshotUrl(step.number)}
-          alt={`The page after step ${String(step.number)}`}
-          width={1280}
-          height={720}
-          loading="lazy"
-          className="h-auto w-full rounded-control border border-line bg-sunken"
-        />
-      )}
-    </li>
-  );
-}
-
-function Timeline({ view, source }: { view: RunView; source: RunSource }) {
-  return (
-    <Panel labelledBy="timeline-heading">
-      <PanelHeading id="timeline-heading">Timeline</PanelHeading>
+    <section aria-labelledby="steps-heading" className="space-y-5">
+      <h2 id="steps-heading" className={SECTION_TITLE}>
+        {view.bugId === 'smoke' ? 'What the browser did' : 'What the agent did'}
+      </h2>
       {view.steps.length === 0 ? (
-        <p className={`mt-2 text-sm ${MUTED}`}>
+        <p className={MUTED}>
           {isFinalStatus(view.status)
             ? 'No steps were recorded for this run.'
             : 'No steps yet. They appear here as the browser acts.'}
         </p>
       ) : (
-        <ol className="mt-5">
-          {view.steps.map((step) => (
-            <StepItem key={step.number} step={step} source={source} />
-          ))}
-        </ol>
+        <RunPlayer view={view} source={source} />
       )}
-    </Panel>
+    </section>
   );
 }
 
@@ -307,13 +258,25 @@ function CodeBlock({ code }: { code: string }) {
   };
   return (
     <div className="mt-3 overflow-hidden rounded-control border border-line">
-      <div className="flex items-center justify-between gap-3 border-b border-line bg-surface py-1 pr-1 pl-4">
-        <span translate="no" className="font-mono text-xs text-ink-2">
+      <div className="flex items-center justify-between gap-3 border-b border-line bg-surface py-1 pr-1 pl-3 sm:pl-4">
+        <span translate="no" className="min-w-0 truncate font-mono text-xs text-ink-2">
           repro.spec.ts
         </span>
         <button type="button" onClick={() => void copy()} className={buttonClass('secondary')}>
-          {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
-          <span aria-live="polite">{copied ? 'Copied' : 'Copy the test'}</span>
+          <IconSwap
+            shown={copied ? 1 : 0}
+            icons={[
+              <CopyIcon key="copy" className="size-4" />,
+              <CheckIcon key="done" className="size-4" />,
+            ]}
+          />
+          {/* Both labels share one place, so the button keeps its width. */}
+          <span aria-live="polite" className="grid text-left">
+            <span className="[grid-area:1/1]">{copied ? 'Copied' : 'Copy the test'}</span>
+            <span aria-hidden="true" className="invisible [grid-area:1/1]">
+              Copy the test
+            </span>
+          </span>
         </button>
       </div>
       {/* tabIndex makes the scrolling area reachable by keyboard. */}
@@ -329,62 +292,66 @@ function CodeBlock({ code }: { code: string }) {
   );
 }
 
-const TONE_TEXT: Record<Tone, string> = {
-  good: 'text-good',
-  bad: 'text-bad',
-  warn: 'text-warn',
-  active: 'text-brand',
-  neutral: 'text-ink',
+const TONE_BAND: Record<Tone, string> = {
+  good: 'bg-good-soft [--word:var(--good)]',
+  bad: 'bg-bad-soft [--word:var(--bad)]',
+  warn: 'bg-warn-soft [--word:var(--warn)]',
+  active: 'bg-brand-soft [--word:var(--brand)]',
+  neutral: 'bg-sunken [--word:var(--ink)]',
 };
 
-/** The result of a finished run. For a bug report, the proof grid leads. */
+/** The result of a finished run, as the largest thing on the page. */
 function Verdict({ view }: { view: RunView }) {
   const look = statusLook(view.status);
-  const isCheck = view.bugId === 'smoke';
+  const { verification } = view;
   return (
-    <Panel labelledBy="verdict-heading">
-      <PanelHeading id="verdict-heading">{isCheck ? 'Result' : 'Verdict'}</PanelHeading>
-
-      <div className="mt-4 flex flex-wrap items-center gap-x-10 gap-y-6">
-        {view.verification !== null && (
-          <ProofGrid bugOn={view.verification.bugOn} bugOff={view.verification.bugOff} />
-        )}
-        <div className="min-w-0 flex-1 basis-64 space-y-2">
-          <p className={`text-3xl font-semibold tracking-tight ${TONE_TEXT[look.tone]}`}>
+    <section
+      aria-labelledby="verdict-heading"
+      className={`rounded-field p-4 sm:p-10 ${TONE_BAND[look.tone]}`}
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0 space-y-4">
+          <h2 id="verdict-heading" className="display text-3xl text-(--word) sm:text-5xl">
+            <span className="sr-only">{view.bugId === 'smoke' ? 'Result' : 'Verdict'}: </span>
             {look.label}
-          </p>
-          <p className={MEASURE}>{look.meaning}</p>
-          {view.failureReason !== null && (
-            <p className={`text-sm ${MUTED} ${MEASURE}`}>{view.failureReason}</p>
+          </h2>
+          <p className={`text-lg ${MEASURE}`}>{look.meaning}</p>
+          {/* A clean proof says this already, in the grid. */}
+          {view.failureReason !== null && view.status !== 'REPRODUCED' && (
+            <p className={MEASURE}>{view.failureReason}</p>
+          )}
+          {verification !== null && (
+            <p className={`text-sm ${MEASURE}`}>
+              The verdict comes from running the test, not from the AI. A fresh shop was started
+              for every run.
+            </p>
           )}
         </div>
+        {verification !== null && (
+          <div className="justify-self-start rounded-panel bg-surface p-4 sm:p-7">
+            <ProofGrid bugOn={verification.bugOn} bugOff={verification.bugOff} />
+          </div>
+        )}
       </div>
-
-      {view.verification !== null && (
-        <>
-          <p className={`mt-6 border-t border-line pt-4 text-sm ${MUTED} ${MEASURE}`}>
-            The verdict comes from running the test below, not from the AI. A fresh shop was
-            started for every run.
-          </p>
-          {/* A clean result needs no legend. A mixed one lists each run in words. */}
-          {!isCleanProof(view.verification.bugOn, view.verification.bugOff) && (
-            <dl className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-              <OutcomeList label="With the bug switched on" outcomes={view.verification.bugOn} />
-              <OutcomeList label="With the bug switched off" outcomes={view.verification.bugOff} />
-            </dl>
-          )}
-          {view.verification.testCode !== null && (
-            <>
-              <h3 className="mt-6 font-semibold">The generated test</h3>
-              <p className={`mt-1 text-sm ${MUTED} ${MEASURE}`}>
-                Written by a fixed template from the agent&apos;s steps. The AI did not write this
-                code.
-              </p>
-              <CodeBlock code={view.verification.testCode} />
-            </>
-          )}
-        </>
+      {/* A clean result needs no legend. A mixed one lists each run in words. */}
+      {verification !== null && !isCleanProof(verification.bugOn, verification.bugOff) && (
+        <dl className="mt-8 grid gap-x-8 gap-y-3 rounded-panel bg-surface p-5 sm:grid-cols-2 sm:p-7">
+          <OutcomeList label="With the bug switched on" outcomes={verification.bugOn} />
+          <OutcomeList label="With the bug switched off" outcomes={verification.bugOff} />
+        </dl>
       )}
+    </section>
+  );
+}
+
+function GeneratedTest({ code }: { code: string }) {
+  return (
+    <Panel labelledBy="test-heading" className="min-w-0">
+      <PanelHeading id="test-heading">The generated test</PanelHeading>
+      <p className={`mt-2 text-sm ${MUTED} ${MEASURE}`}>
+        Written by a fixed template from the agent&apos;s steps. The AI did not write this code.
+      </p>
+      <CodeBlock code={code} />
     </Panel>
   );
 }
@@ -482,11 +449,13 @@ function Evidence({ view, source }: { view: RunView; source: RunSource }) {
   const waiting = !isFinalStatus(view.status);
   const missing = waiting ? 'Not available yet.' : 'Not recorded for this run.';
   return (
-    <Panel labelledBy="evidence-heading">
-      <PanelHeading id="evidence-heading">Evidence from the browser</PanelHeading>
-      <div className="mt-4 space-y-6">
-        <div>
-          <h3 className="font-semibold">Video</h3>
+    <section aria-labelledby="evidence-heading" className="space-y-5">
+      <h2 id="evidence-heading" className={SECTION_TITLE}>
+        Evidence from the browser
+      </h2>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <Panel as="div">
+          <h3 className="text-lg font-semibold">Video</h3>
           {has('video') ? (
             <video
               controls
@@ -494,38 +463,38 @@ function Evidence({ view, source }: { view: RunView; source: RunSource }) {
               width={1280}
               height={720}
               src={source.artifactUrl('video')}
-              className="mt-2 aspect-video h-auto w-full rounded-control border border-line bg-sunken"
+              className="mt-4 aspect-video h-auto w-full rounded-control bg-sunken"
             >
               {/* The video has no sound, so there is nothing to caption. */}
             </video>
           ) : (
-            <p className={`mt-1 text-sm ${MUTED}`}>{missing}</p>
+            <p className={`mt-2 text-sm ${MUTED}`}>{missing}</p>
           )}
-        </div>
-        <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
-          <div>
-            <h3 className="font-semibold">Console errors</h3>
-            <div className="mt-2">
-              {has('console_log') ? (
-                <ConsoleLog url={source.artifactUrl('console_log')} />
-              ) : (
-                <p className={`text-sm ${MUTED}`}>{missing}</p>
-              )}
-            </div>
-          </div>
-          <div>
-            <h3 className="font-semibold">Network calls</h3>
-            <div className="mt-2">
+        </Panel>
+        <div className="min-w-0 space-y-6">
+          <Panel as="div">
+            <h3 className="text-lg font-semibold">Network calls</h3>
+            <div className="mt-3">
               {has('network_log') ? (
                 <NetworkLog url={source.artifactUrl('network_log')} />
               ) : (
                 <p className={`text-sm ${MUTED}`}>{missing}</p>
               )}
             </div>
-          </div>
+          </Panel>
+          <Panel as="div">
+            <h3 className="text-lg font-semibold">Console errors</h3>
+            <div className="mt-3">
+              {has('console_log') ? (
+                <ConsoleLog url={source.artifactUrl('console_log')} />
+              ) : (
+                <p className={`text-sm ${MUTED}`}>{missing}</p>
+              )}
+            </div>
+          </Panel>
         </div>
       </div>
-    </Panel>
+    </section>
   );
 }
 
@@ -539,81 +508,79 @@ export interface RunDetailsProps {
 /**
  * Everything about one run. Used for live runs and for recorded ones.
  *
- * On a wide screen there are two columns: what happened (left) and what the
- * run was about (right). On a phone it is one column, in this order: the
- * result or the progress, then the report and plan, then the long timeline.
- * The page's markup is in that same order, so the keyboard follows it too.
+ * The order is the order of the questions a visitor has: what was reported,
+ * what was the result, how did it get there, and what is the proof. The markup
+ * is in that same order on every screen size, so the keyboard follows the eye.
  */
 export function RunDetails({ view, source, liveNote }: RunDetailsProps) {
   const bug = findBug(view.bugId);
   const scripted = isScripted(view.llm?.provider);
   const finished = isFinalStatus(view.status);
+  const testCode = view.verification?.testCode ?? null;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <header className="space-y-4">
-        {source.recorded && (
-          <Callout tone="warn" role="note">
-            <p>
-              <strong>Recorded run</strong> from {formatWhen(view.createdAt)}. This is a replay,
-              not a live run.
-            </p>
-          </Callout>
-        )}
-        <h1
-          id="page-title"
-          tabIndex={-1}
-          className="max-w-[28ch] text-3xl font-semibold tracking-tight sm:text-4xl"
-        >
-          {titleOf(view)}
-        </h1>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* Screen readers hear each status change. */}
-          <div role="status" aria-live="polite">
-            <StatusBadge status={view.status} />
+    <div className="animate-appear space-y-14 sm:space-y-20">
+      <div className="space-y-8 sm:space-y-10">
+        <header className="space-y-6">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {/* Screen readers hear each status change. */}
+            <div role="status" aria-live="polite">
+              <StatusBadge status={view.status} />
+            </div>
+            <Elapsed view={view} />
+            {liveNote != null && <span className={`text-sm ${MUTED}`}>{liveNote}</span>}
           </div>
-          <Elapsed view={view} />
-          {liveNote != null && <span className={`text-sm ${MUTED}`}>{liveNote}</span>}
-        </div>
-        {scripted && (
-          <Callout tone="warn" role="note">
-            <p>
-              <strong>No AI was used in this run.</strong> The actions were chosen by a fixed
-              script that stands in for the AI model in tests. The browser, the shop, the
-              generated test and the verification are real.
-            </p>
-          </Callout>
-        )}
-      </header>
+          <h1 id="page-title" tabIndex={-1} className="display max-w-[24ch] text-3xl sm:text-4xl">
+            {titleOf(view)}
+          </h1>
+          {bug.kind === 'check' ? (
+            <p className={`text-lg ${MUTED} ${MEASURE}`}>{bug.reportText}</p>
+          ) : (
+            <blockquote className={`text-lg ${MUTED} ${MEASURE}`}>
+              &ldquo;{bug.reportText}&rdquo;
+            </blockquote>
+          )}
+          {source.recorded && (
+            <Callout tone="info" role="note">
+              <p>
+                <strong>Recorded run</strong> from {formatWhen(view.createdAt)}. This is a replay,
+                not a live run.
+              </p>
+            </Callout>
+          )}
+          {scripted && (
+            <Callout tone="warn" role="note">
+              <p>
+                <strong>No AI was used in this run.</strong> The actions were chosen by a fixed
+                script that stands in for the AI model in tests. The browser, the shop, the
+                generated test and the verification are real.
+              </p>
+            </Callout>
+          )}
+        </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr] lg:gap-8">
-        {/* 1. The result when the run is over, the progress while it is going. */}
-        <div className="min-w-0">
-          {finished ? <Verdict view={view} /> : <ProgressPanel view={view} />}
-        </div>
+        {/* The result when the run is over, the progress while it is going. */}
+        {finished ? <Verdict view={view} /> : <ProgressPanel view={view} />}
+      </div>
 
-        {/* 2. What the run was about. A side column on a wide screen. */}
-        <aside aria-label="About this run" className="min-w-0 space-y-6 lg:row-span-2">
-          <Panel labelledBy="report-heading">
-            <PanelHeading id="report-heading">
-              {bug.kind === 'check' ? 'What this does' : 'The bug report'}
-            </PanelHeading>
-            {bug.kind === 'check' ? (
-              <p className="mt-2 text-sm">{bug.reportText}</p>
-            ) : (
-              <blockquote className="mt-2 text-sm">&ldquo;{bug.reportText}&rdquo;</blockquote>
-            )}
-          </Panel>
-          {finished && <ProgressPanel view={view} />}
+      <Steps view={view} source={source} />
+
+      {bug.kind === 'report' && (
+        <div
+          className={`grid items-start gap-6 ${
+            testCode === null ? '' : 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]'
+          }`}
+        >
+          {testCode !== null && <GeneratedTest code={testCode} />}
           <PlanPanel view={view} />
-          <FactsPanel view={view} />
-        </aside>
-
-        {/* 3. The long parts: every step with its screenshot, then the evidence. */}
-        <div className="min-w-0 space-y-6 lg:space-y-8">
-          <Timeline view={view} source={source} />
-          <Evidence view={view} source={source} />
         </div>
+      )}
+
+      <Evidence view={view} source={source} />
+
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        {finished && <ProgressPanel view={view} />}
+        <FactsPanel view={view} />
       </div>
     </div>
   );

@@ -18,7 +18,7 @@ import { AlertIcon, CheckIcon, ClockIcon, CrossIcon, DashIcon } from './icons';
 export type Tone = StatusLook['tone'];
 
 const BUTTON_BASE =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed';
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control px-5 text-sm font-semibold whitespace-nowrap press disabled:cursor-not-allowed';
 
 const BUTTON_VARIANT = {
   /** The one main action on a screen. */
@@ -58,7 +58,7 @@ export function Panel({
   return (
     <Tag
       aria-labelledby={labelledBy}
-      className={`rounded-panel border border-line bg-surface p-5 sm:p-6 ${className}`}
+      className={`rounded-panel bg-surface p-5 sm:p-7 ${className}`}
     >
       {children}
     </Tag>
@@ -67,7 +67,7 @@ export function Panel({
 
 export function PanelHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <h2 id={id} className="text-lg font-semibold">
+    <h2 id={id} className="text-xl font-semibold tracking-tight">
       {children}
     </h2>
   );
@@ -76,9 +76,9 @@ export function PanelHeading({ id, children }: { id: string; children: ReactNode
 /** The top of a page: its title and one or two sentences about it. */
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <header className="space-y-3">
+    <header className="space-y-5">
       {/* tabIndex lets the app move keyboard focus here after a page change. */}
-      <h1 id="page-title" tabIndex={-1} className="text-3xl font-semibold tracking-tight sm:text-4xl">
+      <h1 id="page-title" tabIndex={-1} className="display text-3xl sm:text-4xl">
         {title}
       </h1>
       {children !== undefined && <p className={`text-lg ${MUTED} ${MEASURE}`}>{children}</p>}
@@ -114,7 +114,7 @@ function ToneIcon({ tone }: { tone: Tone }) {
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-sm leading-none font-semibold whitespace-nowrap ${TONE_CLASS[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full py-1.5 pr-3 pl-2 text-sm leading-none font-semibold whitespace-nowrap ${TONE_CLASS[tone]}`}
     >
       <ToneIcon tone={tone} />
       {children}
@@ -147,7 +147,7 @@ export function Callout({
   return (
     <div
       role={role}
-      className={`flex gap-3 rounded-control border-l-4 px-4 py-3 text-sm text-ink ${CALLOUT_CLASS[tone]}`}
+      className={`flex gap-3 rounded-control border px-4 py-3 text-sm text-ink ${CALLOUT_CLASS[tone]}`}
     >
       <span className={tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : 'text-brand'}>
         {tone === 'info' ? <ClockIcon /> : <AlertIcon />}
@@ -160,7 +160,7 @@ export function Callout({
 /** What a page shows when there is nothing to list yet, and what to do next. */
 export function EmptyState({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Panel as="div" className="border-dashed">
+    <Panel as="div">
       <p className="text-lg font-semibold">{title}</p>
       <div className={`mt-2 text-sm ${MUTED} ${MEASURE}`}>{children}</div>
     </Panel>

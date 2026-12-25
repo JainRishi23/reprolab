@@ -19,6 +19,10 @@ type State =
   | { status: 'ready'; runs: RunSummary[]; nextBefore: string | null }
   | { status: 'error'; runs: RunSummary[]; message: string; before: string | null };
 
+/** The link covers its whole row, so the row can be clicked anywhere. */
+const ROW_LINK =
+  'inline-flex min-h-11 items-center text-base font-semibold underline decoration-line-strong decoration-1 underline-offset-4 after:absolute after:inset-0 hover:decoration-ink';
+
 function took(run: RunSummary): string | null {
   return run.finishedAt === null
     ? null
@@ -28,9 +32,9 @@ function took(run: RunSummary): string | null {
 /** A phone has no room for five columns, so each run becomes a small block. */
 function RunList({ runs }: { runs: RunSummary[] }) {
   return (
-    <ul className="divide-y divide-line rounded-panel border border-line bg-surface sm:hidden">
+    <ul className="space-y-3 md:hidden">
       {runs.map((run) => (
-        <li key={run.id} className="space-y-2 p-4">
+        <li key={run.id} className="space-y-2 rounded-panel bg-surface p-5">
           <StatusBadge status={run.status} />
           <p>
             <Link to={`/runs/${run.id}`} className={`inline-flex min-h-11 items-center ${LINK}`}>
@@ -61,50 +65,53 @@ function RunList({ runs }: { runs: RunSummary[] }) {
 
 function RunTable({ runs }: { runs: RunSummary[] }) {
   return (
-    <div className="hidden overflow-x-auto rounded-panel border border-line bg-surface sm:block">
+    <div className="hidden overflow-x-auto rounded-panel bg-surface px-3 py-2 md:block">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Past runs</caption>
         <thead className={`border-b border-line ${MUTED}`}>
           <tr>
-            <th scope="col" className="px-5 py-3 font-medium">
+            <th scope="col" className="px-4 py-4 font-medium">
               Result
             </th>
-            <th scope="col" className="px-5 py-3 font-medium">
+            <th scope="col" className="px-4 py-4 font-medium">
               Report
             </th>
-            <th scope="col" className="px-5 py-3 text-right font-medium">
+            <th scope="col" className="px-4 py-4 text-right font-medium">
               Steps
             </th>
-            <th scope="col" className="px-5 py-3 font-medium">
+            <th scope="col" className="px-4 py-4 font-medium">
               Model
             </th>
-            <th scope="col" className="px-5 py-3 font-medium">
+            <th scope="col" className="px-4 py-4 font-medium">
               When
             </th>
-            <th scope="col" className="px-5 py-3 text-right font-medium">
+            <th scope="col" className="px-4 py-4 text-right font-medium">
               Took
             </th>
           </tr>
         </thead>
         <tbody>
           {runs.map((run) => (
-            <tr key={run.id} className="border-b border-line last:border-0">
-              <td className="px-5 py-3 whitespace-nowrap">
+            <tr
+              key={run.id}
+              className="relative border-b border-line transition-colors duration-150 last:border-0 hover:bg-sunken"
+            >
+              <td className="px-4 py-4 whitespace-nowrap">
                 <StatusBadge status={run.status} />
               </td>
-              <th scope="row" className="px-5 py-1 font-normal">
-                <Link to={`/runs/${run.id}`} className={`inline-flex min-h-11 items-center ${LINK}`}>
+              <th scope="row" className="px-4 py-2 font-normal">
+                <Link to={`/runs/${run.id}`} className={ROW_LINK}>
                   {titleOf(run)}
                 </Link>
               </th>
-              <td className="px-5 py-3 text-right tabular-nums">{run.stepCount}</td>
-              <td translate="no" className="px-5 py-3 font-mono text-xs">
+              <td className="px-4 py-4 text-right tabular-nums">{run.stepCount}</td>
+              <td translate="no" className="px-4 py-4 font-mono text-xs">
                 {run.llmModel ?? 'none'}
               </td>
-              <td className={`px-5 py-3 whitespace-nowrap tabular-nums ${MUTED}`}>
+              <td className={`px-4 py-4 whitespace-nowrap tabular-nums ${MUTED}`}>
                 {formatWhen(run.createdAt)}
               </td>
-              <td className={`px-5 py-3 text-right whitespace-nowrap tabular-nums ${MUTED}`}>
+              <td className={`px-4 py-4 text-right whitespace-nowrap tabular-nums ${MUTED}`}>
                 {took(run) ?? 'Running'}
               </td>
             </tr>
@@ -155,7 +162,7 @@ export function HistoryPage() {
   const { runs } = state;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10 sm:space-y-14">
       <PageHeader title="Run history">
         Every live run, newest first, failures included. Runs are deleted after 7 days and only
         the newest 40 are kept, to stay inside the free database.
@@ -180,25 +187,28 @@ export function HistoryPage() {
 
       {state.status === 'ready' && runs.length === 0 && (
         <EmptyState title="No runs yet">
-          <p>
-            Start one from the{' '}
-            <Link to="/" className={LINK}>
-              home page
-            </Link>
-            , or{' '}
-            <Link to="/recorded" className={LINK}>
-              watch a recorded run
-            </Link>
-            .
-          </p>
+          <p>Every live run is listed here, whatever its result.</p>
+          {/* Two separate links, each tall enough to tap. */}
+          <ul className="mt-1 flex flex-wrap gap-x-8">
+            <li>
+              <Link to="/" className={`inline-flex min-h-11 items-center ${LINK}`}>
+                Start a live run
+              </Link>
+            </li>
+            <li>
+              <Link to="/recorded" className={`inline-flex min-h-11 items-center ${LINK}`}>
+                Watch a recorded run
+              </Link>
+            </li>
+          </ul>
         </EmptyState>
       )}
 
       {runs.length > 0 && (
-        <>
+        <div className="animate-appear">
           <RunList runs={runs} />
           <RunTable runs={runs} />
-        </>
+        </div>
       )}
 
       {state.status === 'loading' && <StatusLine>Loading runs…</StatusLine>}

@@ -14,48 +14,60 @@
  *   line, line-strong     hairlines, and borders that must be seen (3:1)
  *   ink, ink-2            main text, quieter text
  *   brand                 links and the one main action on a screen
+ *   field, on-field       the one bold area: the plum bench the replay sits on
+ *   accent                rose champagne: the picked step and the play button on the bench
  *   good, bad, warn       what a test run did. Never the brand colour.
  */
 :root {
   color-scheme: light;
-  --bg: #f3f5f9;
+  --bg: #f8f5f7;
   --surface: #ffffff;
-  --sunken: #e8ecf3;
-  --line: #d3dae6;
-  --line-strong: #7c889d;
-  --ink: #131c2e;
-  --ink-2: #485468;
-  --brand: #1d46c9;
-  --brand-strong: #17389f;
+  --sunken: #eee7ec;
+  --line: #e1d7de;
+  --line-strong: #8b7a86;
+  --ink: #24141f;
+  --ink-2: #63525e;
+  --brand: #7b2358;
+  --brand-strong: #5e1843;
   --on-brand: #ffffff;
-  --brand-soft: #e2e9fc;
-  --good: #0b6a44;
-  --good-soft: #dcf2e7;
-  --bad: #b0241c;
-  --bad-soft: #fbe5e2;
-  --warn: #844600;
-  --warn-soft: #fbedd3;
+  --brand-soft: #f5e3ee;
+  --field: #3e1433;
+  --field-deep: #572349;
+  --on-field: #fff9f5;
+  --on-field-2: #dcc5d3;
+  --accent: #f0d3c0;
+  --good: #0d6647;
+  --good-soft: #dcf0e5;
+  --bad: #b3261e;
+  --bad-soft: #fbe4e0;
+  --warn: #7a4a00;
+  --warn-soft: #faecd0;
 }
 
 :root.dark {
   color-scheme: dark;
-  --bg: #0e1524;
-  --surface: #161f33;
-  --sunken: #0a101c;
-  --line: #2b3853;
-  --line-strong: #7484a3;
-  --ink: #e8ecf4;
-  --ink-2: #a7b2c8;
-  --brand: #94b1ff;
-  --brand-strong: #b4c8ff;
-  --on-brand: #0b1220;
-  --brand-soft: #1d2b55;
-  --good: #63d6a0;
-  --good-soft: #12382a;
-  --bad: #ff9584;
-  --bad-soft: #471a16;
-  --warn: #f3b657;
-  --warn-soft: #3e2e0f;
+  --bg: #160e14;
+  --surface: #241822;
+  --sunken: #0f090e;
+  --line: #3c2c38;
+  --line-strong: #8f7c89;
+  --ink: #f5eef2;
+  --ink-2: #bfadb9;
+  --brand: #deb3c8;
+  --brand-strong: #ebcad9;
+  --on-brand: #2b0f21;
+  --brand-soft: #4a1f3a;
+  --field: #4a1a3e;
+  --field-deep: #642b55;
+  --on-field: #fff9f5;
+  --on-field-2: #dcc5d3;
+  --accent: #f0d3c0;
+  --good: #6cd3a3;
+  --good-soft: #143629;
+  --bad: #ff9c8c;
+  --bad-soft: #481c18;
+  --warn: #efbb66;
+  --warn-soft: #3e2e12;
 }
 
 /* Hand the tokens to Tailwind, so classes such as bg-surface and text-ink exist. */
@@ -71,6 +83,11 @@
   --color-brand-strong: var(--brand-strong);
   --color-on-brand: var(--on-brand);
   --color-brand-soft: var(--brand-soft);
+  --color-field: var(--field);
+  --color-field-deep: var(--field-deep);
+  --color-accent: var(--accent);
+  --color-on-field: var(--on-field);
+  --color-on-field-2: var(--on-field-2);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-bad: var(--bad);
@@ -78,16 +95,17 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
 
-  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
-  /* Three radii, by size of the thing: a proof cell, a control, a panel. */
-  --radius-cell: 0.1875rem;
-  --radius-control: 0.375rem;
-  --radius-panel: 0.75rem;
+  /* Three radii, by size of the thing: a control, a panel, the bench. */
+  --radius-control: 0.625rem;
+  --radius-panel: 1.25rem;
+  --radius-field: 1.75rem;
 
-  /* One shadow, for things that float above the page. */
-  --shadow-float: 0 1px 2px rgb(19 28 46 / 0.06), 0 8px 24px -8px rgb(19 28 46 / 0.18);
+  /* One shadow, for the browser window that floats on the plum bench. */
+  --shadow-float: 0 1px 2px rgb(28 6 22 / 0.2), 0 24px 48px -16px rgb(28 6 22 / 0.45);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   /* The type scale. Body is 16px. Each step up is about 1.2 times the last. */
   --text-xs: 0.8125rem;
@@ -100,22 +118,30 @@
   --text-lg--line-height: 1.4;
   --text-xl: 1.4375rem;
   --text-xl--line-height: 1.3;
-  --text-2xl: 1.75rem;
-  --text-2xl--line-height: 1.2;
-  --text-3xl: 2.125rem;
-  --text-3xl--line-height: 1.15;
-  --text-4xl: 2.625rem;
-  --text-4xl--line-height: 1.08;
-  --text-5xl: 3.25rem;
-  --text-5xl--line-height: 1.04;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 2.375rem;
+  --text-3xl--line-height: 1.1;
+  --text-4xl: 3.125rem;
+  --text-4xl--line-height: 1.04;
+  --text-5xl: 4.5rem;
+  --text-5xl--line-height: 0.98;
 
-  --animate-cell-in: cell-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-appear: appear 240ms ease-out both;
+  --animate-cell-in: cell-in 320ms var(--ease-out) both;
+}
+
+/* Content that arrives after a wait fades in where it will stay. */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes cell-in {
   from {
     opacity: 0;
-    transform: scale(0.6);
+    transform: scale(0.85);
   }
   to {
     opacity: 1;
@@ -125,13 +151,24 @@
 
 html {
   /* A jump to "#main" or to a heading does not land flush against the top. */
-  scroll-padding-top: 1.5rem;
+  scroll-padding-top: 5.5rem;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   @apply bg-bg font-sans text-base text-ink antialiased;
-  font-feature-settings: 'ss01', 'zero';
+}
+
+/* Titles use the wide cut of the typeface. It is the same font file. */
+.display {
+  font-stretch: 115%;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+/* Code is shown exactly as typed: "=>" is not joined into an arrow. */
+pre {
+  font-variant-ligatures: none;
 }
 
 h1,
@@ -159,7 +196,6 @@ summary {
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
-  border-radius: var(--radius-cell);
 }
 
 ::selection {
@@ -167,24 +203,141 @@ summary {
   color: var(--ink);
 }
 
-/* The faint squared paper behind the home page's opening figure. */
-.graph-paper {
-  background-image:
-    linear-gradient(to right, var(--line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
-  background-size: 1.5rem 1.5rem;
-  background-position: -1px -1px;
+/* On the plum bench a plum focus ring would vanish, so it is champagne there. */
+.on-field :focus-visible {
+  outline-color: var(--accent);
+}
+
+/* A press is felt: the control gives a little. Not when it is disabled. */
+.press {
+  transition-property: scale, background-color, border-color, color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+}
+.press:not(:disabled):active {
+  scale: 0.97;
+}
+
+/*
+ * Things that take turns in one place: screenshots, captions, icons. They are
+ * all on the page already, so nothing around them moves.
+ *
+ * A new screenshot fades in on top while the old one stays solid beneath it
+ * and leaves afterwards. If both faded, the background would flash through.
+ */
+.frame {
+  z-index: 1;
+  opacity: 1;
+  transition: opacity 280ms ease-out;
+}
+.frame-hidden {
+  z-index: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0s 280ms,
+    visibility 0s 280ms;
+}
+
+/* The old caption leaves quickly, then the new one arrives, so they never overlap. */
+.caption {
+  grid-area: 1 / 1;
+  transition:
+    opacity 200ms ease-out 90ms,
+    visibility 0s;
+}
+.caption-hidden {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 90ms ease-out,
+    visibility 0s 90ms;
+}
+
+.icon-swap {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  transition-property: opacity, filter, scale;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+.icon-swap-hidden {
+  opacity: 0;
+  filter: blur(4px);
+  scale: 0.25;
+}
+
+/* The champagne bar slides to the picked step. */
+.step-bar {
+  transition: clip-path 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * The bug reports open and close with the browser's own <details> element.
+ * Browsers that can animate it do. The others simply open it.
+ */
+.report {
+  interpolate-size: allow-keywords;
+}
+.report::details-content {
+  height: 0;
+  opacity: 0;
+  overflow: clip;
+  /* Room for the focus ring of the button inside. */
+  overflow-clip-margin: 6px;
+  transition:
+    height 300ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms ease-out,
+    content-visibility 300ms allow-discrete;
+}
+.report[open]::details-content {
+  height: auto;
+  opacity: 1;
+}
+.report > summary {
+  list-style: none;
+}
+.report > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Moving between pages is one short cross-fade. The top bar stays still. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
+}
+.site-header {
+  view-transition-name: site-header;
+}
+
+/* A theme change is one fade of the whole page, not a hundred separate ones. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 /* Respect "reduce motion": nothing spins, pulses or pops in. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::details-content,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
 }

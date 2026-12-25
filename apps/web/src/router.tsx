@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
 /**
  * A very small router. The site has a handful of pages, so a library is not
@@ -17,9 +18,18 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function navigate(to: string): void {
-  window.history.pushState(null, '', to);
-  for (const listener of listeners) listener();
-  window.scrollTo(0, 0);
+  const move = (): void => {
+    window.history.pushState(null, '', to);
+    // Draw the new page now, so the browser can fade from the old one to it.
+    flushSync(() => {
+      for (const listener of listeners) listener();
+    });
+    // "instant": a new page starts at its top. It does not scroll up to it.
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  // Older browsers have no view transitions. They change page at once.
+  if ('startViewTransition' in document) document.startViewTransition(move);
+  else move();
 }
 
 export function usePath(): string {
