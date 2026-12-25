@@ -1075,7 +1075,7 @@ Measured on 2026-12-25 on the owner's computer.
 | One full local run, scripted model | 32 seconds: explore, record video, 6 verification runs |
 | Size of that recording | 510 KB: 8 screenshots, a 6-second video, logs |
 | CI on GitHub | Passed for all six stages (pushed on 2026-12-25), in about 4 minutes |
-| Runs with a real AI model | **1**: the coupon bug on the live site, `REPRODUCED` in 1 min 41 s with 7 actions |
+| Runs with a real AI model | **7**: one on the live site (the coupon bug, `REPRODUCED` in 1 min 41 s with 7 actions) and six in the first benchmark round |
 | Agent accuracy with a real model | **3 of 6 right in the first benchmark round** (one run of each report). See "The first benchmark round" below. Six runs are too few to call a rate. |
 | Runs on the live site | **2**: one deployment check (no AI, passed in 51 seconds) and one bug-report run (`REPRODUCED`) |
 

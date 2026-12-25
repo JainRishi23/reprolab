@@ -1,28 +1,37 @@
 # reprolab
 AI agent that turns bug reports into verified, failing Playwright tests.
 
+**Live site: <https://reprolab-six.vercel.app>**. No sign-up. The fastest
+look is [a recorded run](https://reprolab-six.vercel.app/recorded/coupon-total-2026-12-25-a2c300),
+which loads at once even when the free server is asleep.
+
+[![A run page. The verdict "Reproduced" sits next to a grid of six test runs: three failed with the bug switched on, three passed with it off.](docs/images/run-page.png)](https://reprolab-six.vercel.app/recorded/coupon-total-2026-12-25-a2c300)
+
 You give it a plain-English bug report, such as "Checkout total is wrong
 after I remove a coupon." An AI agent uses a web shop like a real visitor,
 one action at a time, until it sees the bug. It then hands over a Playwright
-test. The test is run 3 times with the bug switched on and 3 times with it
-off. Only those runs decide the result. The AI never does.
+test.
 
-## Status
+**The AI is never trusted to say it found the bug.** The test is run 3 times
+with the bug switched on and 3 times with it off. It counts as reproduced
+only if it fails all 3 times with the bug and passes all 3 times without it.
+That is the grid of six squares in the picture.
 
-Be clear about what is and is not done before you rely on anything here.
+## Where it stands
 
-| | State |
+Measured, not estimated. Last updated 2026-12-25.
+
+| | |
 |---|---|
-| Code for all six stages | Built and committed |
-| Automated tests | 634 tests pass on the author's computer. CI on GitHub passed for the last pushed commit, which had 557 tests (before the redesign). |
-| Whole pipeline, run locally | Works, with a script standing in for the AI model |
-| Run with a real AI model | **One run so far** (2026-12-25, on the live site, `groq / openai/gpt-oss-120b`): the coupon bug, verdict `REPRODUCED` in 1 min 41 s. One run is not a success rate. The other five reports have not been tried. |
-| Deployed to the internet | **Yes, since 2026-12-25:** <https://reprolab-six.vercel.app>. The deployment check (no AI) passed there in 51 seconds. |
-| Benchmark numbers | **First round, 2026-12-25: 3 of 6 right** (one run of each report, `groq / openai/gpt-oss-120b`). Two bugs were reproduced, the false report was rejected, two bugs were missed and one run ended in an error. Six runs are too few to call a rate. Details on the Benchmark page and in [docs/PLAN.md](docs/PLAN.md), Part H. |
+| Live | Yes: site on Vercel, API on Render, runs on GitHub Actions. Free tiers only. |
+| Tests | 634 automated tests. CI runs them on every push, and the latest run passed. |
+| With a real AI model | First benchmark round: **3 of 6 right** (one run of each report, `groq / openai/gpt-oss-120b`). Two bugs reproduced, the false report rejected, two bugs missed, one error. Six runs are too few to call a rate. |
+| What that round showed | In three runs the AI handed over a wrong test. The six real test runs rejected all three. The checking works. The agent is the part that needs tuning. |
+| Scope | One small demo shop with six fixed bug reports, on purpose. It is a working prototype, not a tool you can point at any website. See [Limits](#limits). |
 
-The one recorded run that ships with the site is that real AI run, saved as
-static files. An earlier recording made with a fixed script in place of the
-AI model was removed when the real one existed.
+The full table of results is on the site's
+[Benchmark page](https://reprolab-six.vercel.app/benchmark) and in
+[docs/PLAN.md](docs/PLAN.md), Part H.
 
 ## How it works
 
@@ -85,8 +94,9 @@ Measured on 2026-12-25 on the author's computer.
 | Verifier check: all combinations of six test outcomes | 4,096 checked, exactly 1 gives `REPRODUCED` |
 | Bug flags proven on and off | 5 bugs and 1 false report, at the API level (36 runs) and in a real browser |
 | One full local run, scripted model: explore, record, verify | 32 seconds |
-| Runs with a real AI model | 0 |
-| Agent accuracy with a real AI model | Not measured |
+| Runs with a real AI model | 7: one on the live site and six in the first benchmark round |
+| Right answers in the benchmark round | 3 of 6. Too few runs to call a rate. |
+| Time for one real AI run | 51 to 101 seconds and 5 to 11 actions, for the six that finished. One ended in an error after 40 seconds. |
 
 Problems the tests and rehearsals found while building this, all fixed:
 
@@ -196,7 +206,10 @@ Everything runs on free tiers, on purpose.
 - The API sleeps after 15 quiet minutes and takes about a minute to wake.
 - A live run takes several minutes.
 - Run data is deleted after 7 days, and only the newest 40 runs are kept.
-- The agent has only been pointed at one small demo shop.
+- The agent has only been pointed at one small demo shop. Visitors cannot
+  give it another address. An AI-driven browser that anyone can aim at any
+  site would be unsafe, and the verdict needs a version of the app with the
+  bug and one without it, which a live site does not have.
 
 ## Documents
 
