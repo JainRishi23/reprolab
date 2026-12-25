@@ -860,10 +860,11 @@ The second command needs the `.env` file described in the README.
 Built on 2026-12-25. Done-when: "a visitor can complete the full flow on the
 live URL".
 
-**Honest status: built, and deployed on 2026-12-25 (see the end of Part C).
-Not yet run with a real AI model**, so no visitor has completed a bug-report
-run on the live URL. That needs a Groq key that only the owner can create
-([SETUP.md](SETUP.md)). Locally, picking a report starts a run, the
+**Honest status: built, deployed on 2026-12-25 (see the end of Part C), and
+the full flow was completed once on the live URL the same day**: one
+bug-report run with a real AI model, from the Reproduce button to the verdict,
+test, video and logs (see "The first real AI run" in Part H). The other five
+reports have not been run live. Locally, picking a report starts a run, the
 page follows it live, and without an AI key the run ends with the plain
 error "The AI model is not set up on the runner".
 
@@ -971,7 +972,8 @@ Built on 2026-12-25. Done-when: "report real numbers, including failures".
 - **Recorded runs**: `npm run export-run` saves a finished run from the API as
   static files in the web app. The Recorded pages replay them with no
   server.
-- **One recorded run**, `coupon-total-scripted`. See the note below.
+- **One recorded run**. It was first a scripted one, and since 2026-12-25 it
+  is a real AI run. See the note below.
 - **CI** (`ci.yml`): declared-imports check, lint, type checks, all tests and
   the web build on every push.
 - **Keep-alive workflow**: calls the health check twice a week so the free
@@ -993,10 +995,40 @@ a notice at the top of the run ("No AI was used in this run"), and in the
 model line ("scripted / scripted-not-an-ai"). It is not presented as an AI
 result anywhere.
 
-If you would rather ship nothing than ship this, delete the folder
-`apps/web/public/recorded/coupon-total-scripted` and set
-`apps/web/public/recorded/index.json` back to `[]`. Once a real run exists,
-replace it with `npm run export-run`.
+**Replaced on 2026-12-25.** The first real AI run on the live site
+(`6b2e3f6b9637824c67a2c300`) was saved with `npm run export-run` as
+`apps/web/public/recorded/coupon-total-2026-12-25-a2c300`, and the scripted
+recording was deleted. The site now ships one recording, and it is a real AI
+run. `npm run record-scripted-run` still exists for a fresh copy of the repo
+with no AI key, and its output is still labelled as not AI.
+
+### The first real AI run (2026-12-25)
+
+Stage 4's done-criterion was "the agent reproduces bug 1 start to finish".
+With the scripted stand-in that was only a rehearsal. This is the real one.
+
+| | |
+|---|---|
+| Where | The live site, started with the **Reproduce** button |
+| Model | `groq` / `openai/gpt-oss-120b`, free tier |
+| Report | Checkout total is wrong after I remove a coupon |
+| Actions | 7 of the 20 allowed: open the shop, add Blue Mug, open the cart, type SAVE10, apply, remove, finish |
+| Assertion the model chose | the order total shows exactly `$17.00` (a $12.00 mug plus $5.00 shipping) |
+| Verifier | failed on the assertion 3 of 3 with the bug on, passed 3 of 3 with it off |
+| Verdict | `REPRODUCED` |
+| Time | 1 min 41 s from click to verdict |
+| Evidence | 7 screenshots, a 43-second video, no console errors, 6 network calls |
+
+What this does and does not show:
+
+- The prompts worked with a real model on the first try, with no tuning.
+- It is **one run of one report**. It is not a success rate. The other four
+  bugs and the false report have not been run with a real model.
+- The plan estimated about 10 minutes for a 20-action run. This run needed 7
+  actions and took under 2 minutes. A harder report will take longer.
+- Groq's real limits for this account were read from its Limits page: 10
+  requests and 8,000 tokens a minute, 100 requests and 200,000 tokens a day.
+  They match what the code assumes.
 
 ### Real numbers
 
@@ -1011,9 +1043,9 @@ Measured on 2026-12-25 on the owner's computer.
 | One full local run, scripted model | 32 seconds: explore, record video, 6 verification runs |
 | Size of that recording | 510 KB: 8 screenshots, a 6-second video, logs |
 | CI on GitHub | Passed for all six stages (pushed on 2026-12-25), in about 4 minutes |
-| Runs with a real AI model | **0** |
-| Agent accuracy with a real model | **Not measured** |
-| Runs on the live site | **1 deployment check (no AI): passed in 51 seconds. 0 bug-report runs.** |
+| Runs with a real AI model | **1**: the coupon bug on the live site, `REPRODUCED` in 1 min 41 s with 7 actions |
+| Agent accuracy with a real model | **Not measured.** One run is not a rate. Five of the six reports are untried. |
+| Runs on the live site | **2**: one deployment check (no AI, passed in 51 seconds) and one bug-report run (`REPRODUCED`) |
 
 ### Failures and corrections, in the open
 
@@ -1032,16 +1064,16 @@ Things that went wrong or were wrong while building this.
 
 ### What is still open
 
-Everything below needs the owner. None of it can be done from here.
+Updated on 2026-12-25. One item is left. It needs several days, because the free AI budget allows about 2 full runs a day.
 
 | # | What | Why it matters | How |
 |---|---|---|---|
 | 1 | ~~Push the branches~~ | Done on 2026-12-25 | |
-| 2 | ~~Deploy~~ | Done on 2026-12-25. Stage 1 is now "done" on the live URL. Stage 5 still needs item 3. | |
-| 3 | **Get a Groq key and read its free limits** | The plan assumes 10 requests and 8,000 tokens a minute, 100 requests and 200,000 tokens a day. If the real numbers differ, the pacing and the daily cap change. | SETUP.md, step 9 |
-| 4 | **Run the agent with a real model** | Stage 4 is only "done" when a real model reproduces bug 1. The prompts have never met a real model, so expect some tuning. | `npm run agent -- --bug=coupon-total` |
+| 2 | ~~Deploy~~ | Done on 2026-12-25. Stages 1 and 5 are now "done" on the live URL. | |
+| 3 | ~~Get a Groq key and read its free limits~~ | Done on 2026-12-25. The real limits are 10 requests and 8,000 tokens a minute, 100 requests and 200,000 tokens a day: exactly what the plan assumed. | |
+| 4 | ~~Run the agent with a real model~~ | Done on 2026-12-25: bug 1 was reproduced by a real model on the live site. Stage 4 is done. The other five reports are covered by item 5. | |
 | 5 | **Run the benchmark** | There are no accuracy numbers yet | `npm run benchmark`, over several days |
-| 6 | **Replace the scripted recording** | A real AI run is a better demo | `npm run export-run` |
+| 6 | ~~Replace the scripted recording~~ | Done on 2026-12-25 with the first real run | |
 
 Six things can only be checked on the live deployment. They are listed at
 the end of Part C.

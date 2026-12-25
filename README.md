@@ -16,13 +16,13 @@ Be clear about what is and is not done before you rely on anything here.
 | Code for all six stages | Built and committed |
 | Automated tests | 557 tests pass on the author's computer and in CI on GitHub (all six stages). |
 | Whole pipeline, run locally | Works, with a script standing in for the AI model |
-| Run with a real AI model | **Not done yet.** Needs a Groq API key. |
-| Deployed to the internet | **Yes, since 2026-12-25:** <https://reprolab-six.vercel.app>. The deployment check (no AI) passed there in 51 seconds. Bug-report runs on the live site still need the Groq key. |
+| Run with a real AI model | **One run so far** (2026-12-25, on the live site, `groq / openai/gpt-oss-120b`): the coupon bug, verdict `REPRODUCED` in 1 min 41 s. One run is not a success rate. The other five reports have not been tried. |
+| Deployed to the internet | **Yes, since 2026-12-25:** <https://reprolab-six.vercel.app>. The deployment check (no AI) passed there in 51 seconds. |
 | Benchmark numbers | **None yet.** The Benchmark page is empty until real runs exist. |
 
-The one recorded run that ships with the site was made with a fixed script
-in place of the AI model. The site says so on that page. Everything else in
-it is real: the browser, the shop, the generated test and the six test runs.
+The one recorded run that ships with the site is that real AI run, saved as
+static files. An earlier recording made with a fixed script in place of the
+AI model was removed when the real one existed.
 
 ## How it works
 
@@ -164,8 +164,7 @@ npm run export-run -- --api=<API address> --run=<run id>
 ```
 
 This saves a finished run as static files under
-`apps/web/public/recorded/`. Commit the folder to publish it, and delete the
-scripted one.
+`apps/web/public/recorded/`. Commit the folder to publish it.
 
 ## Check the code
 

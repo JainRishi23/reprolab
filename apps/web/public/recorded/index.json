@@ -1,10 +1,10 @@
 [
   {
-    "name": "coupon-total-scripted",
+    "name": "coupon-total-2026-12-25-a2c300",
     "bugId": "coupon-total",
     "status": "REPRODUCED",
-    "recordedAt": "2026-12-25T06:00:07.836Z",
-    "llmProvider": "scripted",
-    "llmModel": "scripted-not-an-ai"
+    "recordedAt": "2026-12-25T10:03:23.659Z",
+    "llmProvider": "groq",
+    "llmModel": "openai/gpt-oss-120b"
   }
 ]

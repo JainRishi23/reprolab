@@ -58,9 +58,8 @@ running it. Each step and screenshot comes back to the API as a signed
 message."
 
 **If it is a recorded run, say so:** "This one is a recording, which is why
-it loaded instantly. The banner at the top says so." If it is the scripted
-recording: "And this particular recording used a script instead of the AI
-model, which the page also says. Everything else in it is real."
+it loaded instantly. The banner at the top says so. It is a real AI run from
+the live site, saved as static files."
 
 ## 4. The verdict (1 minute)
 

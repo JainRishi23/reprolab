@@ -1,0 +1,1 @@
+[{"method":"POST","path":"/api/session","status":200},{"method":"GET","path":"/api/cart","status":200},{"method":"GET","path":"/api/products?q=","status":200},{"method":"POST","path":"/api/cart/items","status":201},{"method":"POST","path":"/api/cart/coupon","status":200},{"method":"DELETE","path":"/api/cart/coupon","status":200}]
