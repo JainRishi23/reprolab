@@ -60,8 +60,9 @@ export async function exportRun({ apiBase, runId, name, outDir = RECORDED_DIR })
     await save(ARTIFACT_FILES[type], await download(`${base}/api/runs/${runId}/artifacts/${type}`));
   }
 
-  // Add it to the list the Recorded page reads, newest first.
-  const indexFile = path.join(outDir, 'index.json');
+  // Add it to the list the Recorded page reads, newest first. Not "index.json":
+  // the host would serve a file with that name as the /recorded page itself.
+  const indexFile = path.join(outDir, 'list.json');
   let index;
   try {
     index = JSON.parse(await readFile(indexFile, 'utf8'));

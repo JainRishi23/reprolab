@@ -22,8 +22,13 @@ export type RecordedEntry = z.infer<typeof RecordedEntrySchema>;
 
 const RecordedIndexSchema = z.array(RecordedEntrySchema);
 
+/**
+ * The file must not be called index.json. The host (Vercel) treats a file
+ * named "index" as the page of its folder, so opening /recorded directly
+ * showed this data file and not the site.
+ */
 export async function loadRecordedIndex(): Promise<RecordedEntry[]> {
-  const response = await fetch('/recorded/index.json', { cache: 'no-cache' });
+  const response = await fetch('/recorded/list.json', { cache: 'no-cache' });
   if (!response.ok) throw new Error('The list of recorded runs could not be loaded.');
   return RecordedIndexSchema.parse(await response.json());
 }
