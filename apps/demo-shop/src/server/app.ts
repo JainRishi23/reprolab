@@ -68,8 +68,13 @@ function startNewSession(res: Response): string {
   return sessionId;
 }
 
+/** The visitor's session id. A visitor without one is given one, once. */
 function sessionOf(req: Request, res: Response): string {
-  return readSessionCookie(req) ?? startNewSession(res);
+  const known: unknown = res.locals.sessionId;
+  if (typeof known === 'string') return known;
+  const sessionId = readSessionCookie(req) ?? startNewSession(res);
+  res.locals.sessionId = sessionId;
+  return sessionId;
 }
 
 export function createShopApp({ db, flags, clientDir }: ShopAppOptions): Express {
@@ -81,6 +86,36 @@ export function createShopApp({ db, flags, clientDir }: ShopAppOptions): Express
   api.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
+  });
+
+  // -- One change at a time per visitor ------------------------------------
+  // Every change reads the cart, edits it and saves it. Two changes at the
+  // same moment (two fast clicks) would both read the old cart, and one edit
+  // would be lost. So changes from one visitor wait in line. This works
+  // because the shop is a single process.
+  const lines = new Map<string, Promise<void>>();
+  api.use((req, res, next) => {
+    if (req.method === 'GET' || req.path === '/session') {
+      next();
+      return;
+    }
+    const sessionId = sessionOf(req, res);
+    const previous = lines.get(sessionId) ?? Promise.resolve();
+    let finished: () => void = () => undefined;
+    const mine = previous.then(
+      () =>
+        new Promise<void>((resolve) => {
+          finished = resolve;
+        }),
+    );
+    lines.set(sessionId, mine);
+    res.once('close', () => {
+      finished();
+      if (lines.get(sessionId) === mine) lines.delete(sessionId);
+    });
+    void previous.then(() => {
+      next();
+    });
   });
 
   // -- Helpers that need the database ---------------------------------------
@@ -148,7 +183,7 @@ export function createShopApp({ db, flags, clientDir }: ShopAppOptions): Express
     // BUG 5 (cart-lost-on-refresh): every page load is given a brand new
     // session, so the cart saved under the old one is never found again.
     if (flags.has('cart-lost-on-refresh')) {
-      startNewSession(res);
+      res.locals.sessionId = startNewSession(res);
     } else {
       sessionOf(req, res);
     }

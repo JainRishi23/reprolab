@@ -103,6 +103,16 @@ describe('cart', () => {
     expect((await cart(second)).itemCount).toBe(0);
   });
 
+  it('loses nothing when several changes arrive at the same moment', async () => {
+    const { visitor } = await openShop();
+    const agent = visitor();
+    await agent.post('/api/session').expect(200);
+    // Five fast clicks on "Add to cart", all in flight together.
+    const responses = await Promise.all(Array.from({ length: 5 }, () => add(agent, 'blue-mug')));
+    expect(responses.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+    expect(await cart(agent)).toMatchObject({ itemCount: 5, subtotalCents: 6000 });
+  });
+
   it('refuses a product that does not exist, and bad input', async () => {
     const { visitor } = await openShop();
     const agent = visitor();
