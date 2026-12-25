@@ -50,6 +50,28 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
   },
 
+  // The agent must not know which bug is planted. Only the runner (which
+  // starts the shop) and tests may import the demo shop. Everything else in
+  // the agent package (the agent loop, the LLM code, the verifier) may not.
+  {
+    files: ['packages/agent/src/**/*.ts'],
+    ignores: ['**/*.test.ts', 'packages/agent/src/runner/**', 'packages/agent/src/test/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@reprolab/demo-shop', '@reprolab/demo-shop/*', '**/demo-shop/**'],
+              message:
+                'Agent code must not import the demo shop: it would learn the bug flags. Only the runner starts the shop.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // Mongoose schemas are written as plain objects. That is Mongoose's own
   // documented style, but this rule reads it as "object used as a class".
   {

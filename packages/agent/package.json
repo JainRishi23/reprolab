@@ -7,6 +7,8 @@
     "start": "node dist/runner/main.js"
   },
   "dependencies": {
+    "@reprolab/demo-shop": "0.1.0",
+    "@playwright/test": "1.66.1",
     "@reprolab/shared": "0.1.0",
     "playwright": "1.66.1",
     "zod": "4.6.7"

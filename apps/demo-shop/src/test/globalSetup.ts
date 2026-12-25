@@ -20,7 +20,11 @@ const clientRoot = fileURLToPath(new URL('../../client', import.meta.url));
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const mongod = await MongoMemoryServer.create();
   project.provide('shopMongoUri', mongod.getUri());
-  await build({ root: clientRoot, logLevel: 'error' });
+  // Two test projects use this file. They must not both rebuild the pages at
+  // the same moment, so the first build is shared.
+  const shared = globalThis as { reprolabShopBuild?: Promise<unknown> };
+  shared.reprolabShopBuild ??= build({ root: clientRoot, logLevel: 'error' });
+  await shared.reprolabShopBuild;
   return async () => {
     await mongod.stop();
   };

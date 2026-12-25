@@ -29,7 +29,11 @@ export default defineConfig({
           name: 'agent',
           include: ['packages/agent/src/**/*.test.ts'],
           environment: 'node',
-          testTimeout: 30_000,
+          // The verifier tests need a shop: an in-memory MongoDB and the pages.
+          globalSetup: ['apps/demo-shop/src/test/globalSetup.ts'],
+          hookTimeout: 120_000,
+          // One verification is six real test runs in a real browser.
+          testTimeout: 180_000,
         },
       },
       {

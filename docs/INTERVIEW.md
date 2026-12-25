@@ -79,3 +79,41 @@ cents into "$12.00" only when showing them.
 The agent reads the page as an accessibility tree, and every line costs LLM
 tokens. The free Groq limit is 8,000 tokens per minute. Eight products keep
 the products page under about 1,000 tokens, and a test fails if it grows.
+
+## Stage 3 - Verifier
+
+**1. How do you tell "the bug was reproduced" apart from "the test is
+broken"?**
+The generated test has named steps: setup, then a check that the target
+element exists, then the one assertion. I read Playwright's JSON report and
+look at which step failed. Only a failure in the assertion step counts. A
+missing element or a timeout fails earlier, so it is a setup failure. Then
+the test must fail on the assertion 3 out of 3 times with the bug on and
+pass 3 out of 3 times with it off. I checked all 4,096 combinations of six
+outcomes: exactly one gives "reproduced".
+
+**2. The LLM produces the test. How do you know it cannot run arbitrary
+code?**
+The LLM never writes code. It fills in a data structure that a Zod schema
+checks: steps and matchers from closed lists, and text values. A fixed
+template writes the file, and every text value goes through
+`JSON.stringify`, which escapes quotes, backslashes and line breaks. I test
+it with nine strings that try to close their quotes and continue as code.
+The file still parses, and with the strings removed the code is identical
+to a harmless test.
+
+**3. Why run the test three times each way, and why a fresh shop each time?**
+One run cannot tell a real failure from a lucky or unlucky one. Three runs
+that all agree, in both modes, is the smallest cheap check for flakiness. If
+they disagree the result is "flaky", not "reproduced". A fresh shop and
+database per run means no run can be affected by what the previous one left
+behind, such as an item still in a cart.
+
+**Bonus: what is the "settle" step in the generated test?**
+A person waits to see the result of a click before the next action. A
+script does not, so a step could run ahead of the one before it. After every
+step, the test waits until the page has had no request in flight for a
+moment. Be honest if asked: I tried the test without that wait and it still
+passed 5 of 5 times on my computer. I kept it as a precaution, because that
+kind of failure depends on timing and would appear as a flaky test on a
+slower machine.

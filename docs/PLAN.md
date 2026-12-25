@@ -646,3 +646,95 @@ total of $15.80.
 | The shop's default port is 4400 | 4000 was taken on the owner's computer. |
 | No stock is taken off when an order is placed | Less changing state, so every run starts from exactly the same shop. |
 | The shop uses its own tiny router, not `react-router` | Four screens do not need a library, and `react-router` 8 needs a newer Node than the owner has. |
+
+---
+
+## Part E - Stage 3 as built
+
+Built on 2026-12-25. Done-when: "it accepts correct tests and rejects wrong
+or flaky ones". It does, on a real shop with the real Playwright test runner.
+
+### What exists
+
+- `packages/shared/src/testSpec.ts`: a test described as data. Steps from a
+  closed list (`goto`, `click`, `fill`, `select`, `press`), three kinds of
+  locator (test id, role and exact name, label), and one assertion with one
+  of eight matchers.
+- `packages/agent/src/testgen/template.ts`: the fixed template that turns a
+  spec into a Playwright test file. Every text value goes through
+  `JSON.stringify`, so it can only ever be a string.
+- `packages/agent/src/verifier/runTest.ts`: runs the generated file once with
+  the real `playwright test` command and reads its JSON report.
+- `packages/agent/src/verifier/decide.ts`: the rules that turn six outcomes
+  into a verdict. A pure function.
+- `packages/agent/src/verifier/verify.ts`: runs the test 3 times with the bug
+  on and 3 times with it off, a fresh shop for every run.
+
+### How a failure is classified
+
+The generated test has named steps: `SETUP 1..n`, then `TARGET`, then
+`ASSERTION`. `TARGET` checks that the element exists before it is judged.
+
+| What the report shows | Outcome |
+|---|---|
+| The test passed | `pass` |
+| The step named `ASSERTION` failed | `assertion_fail` |
+| Any other step failed, or the test timed out | `setup_fail` |
+| No report, no test, or the runner hung | `crash` |
+
+So a missing element fails in `SETUP` or `TARGET`, never in `ASSERTION`. That
+is how "a missing element, timeout or crash does not count" is enforced.
+
+The verdict rules are in section 8. One addition: for the false report, "bug
+on" and "bug off" are the same shop. Two identical shops cannot honestly
+differ, so a difference there is `FLAKY`, never `REPRODUCED`.
+
+### What the tests prove
+
+| Test | Result |
+|---|---|
+| A handwritten correct test for each of the 5 bugs | `REPRODUCED`, 3/3 and 3/3 |
+| The coupon test against a shop with a different bug | `NOT_REPRODUCED` |
+| The false report, with a correct test and with a wrong claim | `NOT_REPRODUCED` both times |
+| A test that passes even with the bug on | `NOT_REPRODUCED` |
+| A test with a wrong expected value | `NOT_REPRODUCED` (fails on the healthy shop) |
+| A step that clicks something that does not exist | `NOT_REPRODUCED` |
+| An assertion on an element that is missing | `NOT_REPRODUCED` |
+| A shop that only sometimes has the bug | `FLAKY` |
+| The runner throws, or the shop will not start | `ERROR` |
+| All 4,096 combinations of six outcomes | Exactly one gives `REPRODUCED` |
+| Nine strings that try to break out of their quotes | The generated file parses, and the code around the strings is unchanged |
+| A spec full of code-like text, run for real | Runs as plain text and passes |
+
+### Things found and decided while building it
+
+1. **A wait after every step, as a precaution.** A script does not wait to
+   see the result of a click the way a person does. "Click Add to cart, then
+   reload" could in theory reload before the click's request is sent. So the
+   template waits after every step until the page has no request in flight.
+   To be honest about it: I tried the test without the wait and it passed 5
+   of 5 times on this computer. The wait stays because that kind of failure
+   depends on timing and would show up as a flaky test on a slower machine.
+2. **My shop had an unplanted bug.** Two fast clicks could both read the old
+   cart, and one change was lost with a server error. A test showed 3 of 5
+   requests failing. Changes from one visitor now wait in line.
+3. **The agent's code must not be able to learn the flag.** A lint rule now
+   fails the build if anything in the agent package, other than the runner
+   and tests, imports the demo shop.
+
+### How to test it yourself
+
+```bash
+npx vitest run --project agent packages/agent/src/verifier   # about 2 minutes
+```
+
+Each verification is six real browser runs, which is why it takes a while.
+
+### Changes from the plan
+
+| Change | Why |
+|---|---|
+| Locators are data (`testId`, `role`, `label`), not CSS or XPath | A closed list is safer and reads better in the final test. |
+| The test is run with the real `playwright test` command | The file the visitor sees is the very file that was verified. |
+| The test process gets a minimal environment | The callback secret and the LLM key are never passed to it. |
+| Runs go 3 at a time | One verification takes about 15 seconds instead of 40. |
