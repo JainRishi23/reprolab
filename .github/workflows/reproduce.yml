@@ -1,0 +1,99 @@
+name: Reproduce
+
+# Started only by the ReproLab API, which passes exactly two values.
+# No secret and no visitor text ever goes into an input.
+on:
+  workflow_dispatch:
+    inputs:
+      runId:
+        description: Run id created by the API (24 hex characters)
+        required: true
+        type: string
+      bugId:
+        description: Id from the fixed catalog
+        required: true
+        type: string
+
+run-name: Reproduce ${{ inputs.bugId }} (${{ inputs.runId }})
+
+# The job only needs to read the code.
+permissions:
+  contents: read
+
+# One run at a time. The API enforces this too.
+concurrency:
+  group: reproduce
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Inputs reach the scripts as environment variables. They are never pasted
+    # into a shell command, so an input cannot be run as code.
+    env:
+      RUN_ID: ${{ inputs.runId }}
+      BUG_ID: ${{ inputs.bugId }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+    steps:
+      - name: Check inputs
+        run: |
+          [[ "$RUN_ID" =~ ^[a-f0-9]{24}$ ]] || { echo "::error::runId is not valid"; exit 1; }
+          [[ "$BUG_ID" =~ ^[a-z0-9-]{1,40}$ ]] || { echo "::error::bugId is not valid"; exit 1; }
+          [[ "$API_BASE_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]] || { echo "::error::API_BASE_URL variable is not set to an https address"; exit 1; }
+
+      # Actions are pinned to a full commit, so a moved tag cannot change them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Only what the runner needs. The secret is not available to this step.
+      - name: Install
+        run: npm ci --workspace @reprolab/shared --workspace @reprolab/agent --include-workspace-root
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npx tsc -b packages/agent
+
+      - name: Run
+        env:
+          RUNNER_CALLBACK_SECRET: ${{ secrets.RUNNER_CALLBACK_SECRET }}
+        run: node packages/agent/dist/runner/main.js
+
+      # If anything above failed, tell the API so the visitor sees an error
+      # instead of waiting. This uses only bash, openssl and curl, so it works
+      # even when the install or the build is what failed. If the run already
+      # ended, the API answers "run finished" and nothing changes.
+      - name: Report failure
+        if: failure() || cancelled()
+        env:
+          RUNNER_CALLBACK_SECRET: ${{ secrets.RUNNER_CALLBACK_SECRET }}
+        run: |
+          [[ "$RUN_ID" =~ ^[a-f0-9]{24}$ ]] || exit 0
+          [[ "$API_BASE_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]] || exit 0
+          timestamp=$(date +%s)
+          event_id=$(cat /proc/sys/kernel/random/uuid)
+          body=$(printf '{"type":"result","runId":"%s","status":"ERROR","failureReason":"The runner job failed before it could finish."}' "$RUN_ID")
+          signature=$(printf '%s.%s.%s' "$timestamp" "$event_id" "$body" \
+            | openssl dgst -sha256 -hmac "$RUNNER_CALLBACK_SECRET" -r | cut -d' ' -f1)
+          curl --silent --show-error --max-time 20 --retry 3 \
+            --output /dev/null --write-out 'API answered %{http_code}\n' \
+            -X POST "${API_BASE_URL%/}/api/internal/runs/${RUN_ID}/events" \
+            -H 'Content-Type: application/json' \
+            -H "x-repro-timestamp: ${timestamp}" \
+            -H "x-repro-event-id: ${event_id}" \
+            -H "x-repro-signature: ${signature}" \
+            --data-binary "$body" || true

@@ -4,7 +4,8 @@ ReproLab turns a plain-English bug report into a verified, failing Playwright
 test. This file holds the stage list and the Stage 0 design. The working rules
 are in [CLAUDE.md](../CLAUDE.md).
 
-Status: **Stage 0 committed. Stage 1 not started.** No code exists yet.
+Status: **Stage 1 is built and passes locally. It is not deployed yet.** The
+stage is done only when it works on the live URL. See Part C.
 
 ---
 
@@ -36,7 +37,7 @@ depend on it.
 
 | Package | Latest | Needs Node |
 |---|---|---|
-| typescript | 7.1.2 | >=16.20 |
+| typescript | 7.1.2 (we pin 6.0.3, see Part C) | >=16.20 |
 | react | 19.3.1 | - |
 | vite | 8.4.6 | ^20.19 or >=22.12 |
 | tailwindcss, @tailwindcss/vite | 4.3.5 | - |
@@ -88,8 +89,9 @@ lines today: 26 (v26.15.1), 24 (v24.24.0), 22 (v22.24.0).
   assume no, so the UI never depends on them.
 - `page.getByRef()` in Playwright for acting on snapshot references. Checked
   in Stage 3. The fallback is role and name locators.
-- Whether `typescript-eslint` 8.77 supports TypeScript 7.1. Checked in
-  Stage 1. The fallback is to pin the newest supported TypeScript.
+- ~~Whether `typescript-eslint` 8.77 supports TypeScript 7.1.~~ Checked in
+  Stage 1: it does not (it needs TypeScript below 6.1). TypeScript is pinned
+  to 6.0.3.
 
 ### 2. Architecture
 
@@ -173,9 +175,13 @@ flowchart LR
 7. **Success is decided by test runs only.** The agent saying "I reproduced
    it" changes nothing. Only "fails 3/3 with the bug ON and passes 3/3 with
    the bug OFF" gives `REPRODUCED`.
-8. **The agent is boxed in at the network level.** Playwright blocks every
-   request that does not go to the demo shop's localhost origin. Even if page
-   text tricks the LLM, the browser cannot leave the shop.
+8. **The agent is boxed in at the network level, in two layers.** Layer one
+   checks every request the page starts and aborts any that is not for the
+   shop. A Stage 1 test showed its gap: when an allowed URL answers with a
+   redirect, the browser follows it without a new check. So layer two tells
+   the browser to send all traffic through a proxy that does not exist,
+   except traffic to the shop's exact host and port. Even if page text tricks
+   the LLM, the browser cannot leave the shop.
 9. **The agent process does not know the answer.** The runner script starts
    the shop with the bug flag. The agent gets only the report text and the
    shop URL. It never gets the `bugId`, the flag name or the source code.
@@ -343,29 +349,37 @@ CreateRunRequest   { bugId }                  the only public input
 | Method and path | Purpose |
 |---|---|
 | `GET /api/health` | Wake-up check. Also touches the database. |
-| `GET /api/bugs` | The catalog of planted bugs |
 | `POST /api/runs` | Body `{ bugId }`. Returns `201 { runId }`. `429` when a limit is hit. `409 { activeRunId }` when a run is already going, so the UI can offer to watch it. |
-| `GET /api/runs` | Run history, newest first, paged, no images |
-| `GET /api/runs/:id` | One run with its steps (no image data) |
-| `GET /api/runs/:id/events` | Server-Sent Events stream. Supports `Last-Event-ID` to resume. Sends a heartbeat every 15 seconds. |
-| `GET /api/runs/:id/steps?after=n` | Polling fallback |
+| `GET /api/runs/:id` | One run with its steps (no image data). Also the polling fallback. |
+| `GET /api/runs/:id/events` | Server-Sent Events stream. Each message is the whole current run. Sends a heartbeat every 15 seconds. |
 | `GET /api/runs/:id/steps/:n/screenshot` | One JPEG |
-| `GET /api/runs/:id/artifacts/:type` | Video or logs |
+| `GET /api/runs` | Stage 5: run history, newest first, paged, no images |
+| `GET /api/runs/:id/artifacts/:type` | Stage 5: video or logs |
+
+The bug catalog is not an API route. The web app reads it from
+`packages/shared`, so the list of bugs shows even when the API is asleep.
+
+**Why each stream message is the whole run.** A run is small: at most 20 steps
+of text. Sending all of it on every change means a lost, repeated or late
+message can never leave the page wrong, and a reconnect needs no bookkeeping.
+Polling returns the same shape, so the page does not care which one it gets.
 
 **Runner only (HMAC signature required)**
 
 | Method and path | Purpose |
 |---|---|
 | `POST /api/internal/runs/:id/events` | Stage changes, steps and the final result |
-| `POST /api/internal/runs/:id/artifacts` | Video, test code and logs |
+| `POST /api/internal/runs/:id/artifacts` | Stage 5: video, test code and logs |
 
 **Rate limits on `POST /api/runs`**
 
 - One active run at a time for the whole site.
-- 2 runs per hour per visitor (by salted IP hash).
-- A daily cap for the whole site, set by `DAILY_RUN_LIMIT`. It starts at 2,
-  to fit the Groq budget in risk R1. Raise it only if the Limits page in the
-  Groq console shows more room.
+- 2 runs per hour per visitor (by salted IP hash), set by
+  `IP_HOURLY_RUN_LIMIT`.
+- A daily cap for the whole site, set by `DAILY_RUN_LIMIT`. The default is 2,
+  to fit the Groq budget in risk R1.
+- While Stage 1 is being tested, Render sets these to 10 and 20. Stage 1 runs
+  use no AI, so they cost nothing. They go back to 2 in Stage 4.
 - All counts come from the `Run` collection, so they survive a restart.
 
 **Stuck runs.** If no callback arrives for 15 minutes, the API marks the run
@@ -386,9 +400,12 @@ The API rejects the callback when any of these is true:
 
 1. The signature does not match. The comparison is constant-time.
 2. The timestamp is more than 5 minutes away from the server clock.
-3. The event ID was seen before (unique index on `SeenEvent`).
-4. The run does not exist or is already finished.
-5. The body fails the Zod schema or is over the size cap.
+3. The body fails the Zod schema or is over the size cap.
+4. The run id inside the signed body differs from the run id in the URL.
+5. The event ID was seen before (unique index on `SeenEvent`).
+6. The run does not exist or is already finished.
+
+Nothing is written to the database until checks 1 to 4 have passed.
 
 The shared secret lives in GitHub Secrets and in Render's environment. It is
 never a workflow input, never logged and never sent to the browser.
@@ -496,3 +513,66 @@ that needs each item.
 2. **Node upgrade.** OK to move this computer to Node 24 LTS before Stage 1?
 3. **False report wording.** Is "free shipping is not applied" a good false
    report, or is there a better one?
+
+---
+
+## Part C - Stage 1 as built
+
+Built on 2026-12-24. All of it runs and is tested on a local machine. The
+live deployment is the remaining step: see [SETUP.md](SETUP.md).
+
+### What exists
+
+- `packages/shared`: the bug catalog, Zod schemas, limits, HMAC sign and verify.
+- `apps/api`: health, start a run, read a run, live stream, screenshots, and
+  the signed callback route. Rate limits, the one-active-run rule and
+  stuck-run handling all live in MongoDB.
+- `packages/agent`: the runner script. In Stage 1 it serves a one-page test
+  site on the runner's own localhost, opens it in Chromium, takes a
+  screenshot and reports back. No AI.
+- `apps/web`: one page with the button, a wake-up message, live progress and
+  the screenshot. Dark and light follow the system setting.
+- `.github/workflows`: `reproduce.yml` (the run) and `ci.yml` (lint, types,
+  tests, web build).
+- `render.yaml` and `apps/web/vercel.json`: deployment settings, no secrets.
+
+### Changes from the Stage 0 plan, and why
+
+| Change | Why |
+|---|---|
+| TypeScript pinned to 6.0.3, not 7.1 | `typescript-eslint` 8.77 only supports TypeScript below 6.1. |
+| A `SMOKE_OK` status was added | The deployment check is not a bug reproduction. Calling it `REPRODUCED` would be a fake result. The API refuses `REPRODUCED` for it. |
+| Stream messages carry the whole run. `Last-Event-ID` and `steps?after=n` were dropped. | Simpler and cannot get out of sync. See section 6. |
+| The run id is inside the signed body | The URL is not signed, the body is. Without this, a captured callback could be pointed at another run. |
+| `Run.active` with a unique index | Lets the database itself refuse a second active run when two requests race. A test fires 5 at once and exactly 1 wins. |
+| `Run.lastActivityAt` | To spot a runner that went silent. Checked on reads and on new runs, so no background timer is needed on a server that sleeps. |
+| The browser guard has two layers | A test found that request interception alone misses redirects. See decision 8. |
+| The page opened in Stage 1 is on the runner's localhost | Even the deployment check never opens a public website. The page shows the run id and time, so each screenshot is provably fresh. |
+| A bash "report failure" step in the workflow | If install or build fails, Node cannot report it. Bash, openssl and curl can. Its signature was checked against the Node signer. |
+| Actions pinned to full commit ids | GitHub's security guide recommends it. A moved tag cannot change what runs. |
+| `mongodb-memory-server-core` instead of `mongodb-memory-server` | The full package downloads a database during `npm install`, which would slow every Render build. |
+| `keepalive.yml` not added yet | It needs the live API address. It moves to Stage 5. |
+| Run-history cap of 40 not added yet | There is no history page yet. The 7-day auto-delete is in place. It moves to Stage 5. |
+
+### Test results (local, 2026-12-24)
+
+| Check | Result |
+|---|---|
+| `npm run lint` | Clean |
+| `npm run typecheck` | Clean |
+| `npm test` | 191 tests pass in 13 files |
+| Local end-to-end run in a browser | Passed in 3 seconds, screenshot shown |
+| Render, Vercel and runner build commands in a clean copy | All three succeed |
+
+The API tests use a real in-memory MongoDB, and the browser tests use a real
+Chromium. Nothing about the database or the browser is faked.
+
+### Still to verify on the live deployment
+
+1. The GitHub token permission ("Actions: Read and write") starts the workflow.
+2. The dispatch call returns the GitHub run id (API version `2026-03-10`).
+3. Render's free plan keeps a Server-Sent Events connection open. If not,
+   the page falls back to polling by itself.
+4. `TRUST_PROXY_HOPS=1` gives each visitor their own IP on Render.
+5. Atlas deletes expired documents (TTL indexes) on the free cluster.
+6. How long a real run takes from click to screenshot.

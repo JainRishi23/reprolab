@@ -67,6 +67,8 @@ Build ONLY one stage at a time. For every stage:
 Other working rules:
 
 - Do not commit or push unless the owner asks.
+- The owner is the only author of every commit. Never add `Co-Authored-By`
+  lines or any "generated with" text to commits or pull requests.
 - If an account, key or manual setting is needed, give click-by-click steps.
 - If something is unclear or a free limit breaks the plan, say so and ask.
 - The repo already has a README, MIT license and `.gitignore`. Update them,
@@ -76,11 +78,23 @@ Other working rules:
 
 ## Commands
 
-Not set up yet. Stage 1 adds the workspace scripts. The intended names are:
+Run from the repo root.
 
+- `npm run check` - lint, type check and tests. Run this before every commit.
 - `npm run lint` - ESLint on all workspaces
-- `npm run typecheck` - strict TypeScript check on all workspaces
-- `npm test` - unit and integration tests
-- `npm run dev` - run web, api and demo shop locally
+- `npm run typecheck` - strict TypeScript check (`tsc -b`)
+- `npm test` - all tests (Vitest). One project: `npx vitest run --project api`
+- `npm run dev` - API on port 10000 and web on port 5173, no accounts needed
+- `npm run build -w @reprolab/web` - production build of the web app
 
-Update this section when the scripts exist.
+Things to know:
+
+- Tests need two one-time downloads: `npx playwright install chromium`, and a
+  MongoDB test binary (about 880 MB) that the first `npm test` fetches.
+- `packages/shared` is used through its compiled `dist`. `npm test` and
+  `npm run dev` build it first. After editing it, run `npx tsc -b`.
+- TypeScript is pinned to 6.0.3. `typescript-eslint` does not support 7 yet.
+- Local dev uses `apps/api/src/dev.ts`: in-memory database, and the runner is
+  started as a child process instead of through GitHub. Production uses
+  `apps/api/src/server.ts`.
+- Deployment steps are in [docs/SETUP.md](docs/SETUP.md).

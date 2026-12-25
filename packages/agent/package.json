@@ -1,0 +1,14 @@
+{
+  "name": "@reprolab/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node dist/runner/main.js"
+  },
+  "dependencies": {
+    "@reprolab/shared": "0.1.0",
+    "playwright": "1.66.1",
+    "zod": "4.6.7"
+  }
+}

@@ -1,0 +1,49 @@
+# Render Blueprint for the API. Checked against the Blueprint spec on 2026-12-24.
+# Secrets are not in this file. "sync: false" means Render asks for the value
+# in its dashboard when the service is created.
+services:
+  - type: web
+    name: reprolab-api
+    runtime: node
+    plan: free
+    region: oregon
+    # Install only what the API needs, then compile TypeScript.
+    buildCommand: npm ci --include=dev --workspace @reprolab/shared --workspace @reprolab/api --include-workspace-root && npx tsc -b apps/api
+    startCommand: node apps/api/dist/server.js
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    # Redeploy only when something the API uses has changed.
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/shared/**
+        - package.json
+        - package-lock.json
+        - tsconfig.base.json
+        - render.yaml
+        - .nvmrc
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: RUNNER_CALLBACK_SECRET
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_REPO
+        value: JainRishi23/reprolab
+      - key: GITHUB_WORKFLOW_FILE
+        value: reproduce.yml
+      - key: GITHUB_REF
+        value: main
+      - key: IP_HASH_SALT
+        generateValue: true
+      # Stage 1 runs use no AI, so the limits are loose while we test the
+      # deployment. They go down to 2 when the agent arrives in Stage 4.
+      - key: DAILY_RUN_LIMIT
+        value: "20"
+      - key: IP_HOURLY_RUN_LIMIT
+        value: "10"
+      - key: TRUST_PROXY_HOPS
+        value: "1"

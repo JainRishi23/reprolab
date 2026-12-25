@@ -1,0 +1,20 @@
+@import 'tailwindcss';
+
+/* Dark and light follow the visitor's system setting. A manual switch comes in Stage 5. */
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+}
+
+/* Respect "reduce motion": no spinning or pulsing. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
