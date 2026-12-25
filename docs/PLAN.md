@@ -4,8 +4,8 @@ ReproLab turns a plain-English bug report into a verified, failing Playwright
 test. This file holds the stage list and the Stage 0 design. The working rules
 are in [CLAUDE.md](../CLAUDE.md).
 
-Status: **Stage 1 is built and passes locally. It is not deployed yet.** The
-stage is done only when it works on the live URL. See Part C.
+Status: see the "as built" parts at the end of this file, one per stage.
+Stage 1 still needs the live deployment ([SETUP.md](SETUP.md)).
 
 ---
 
@@ -449,7 +449,7 @@ example `BUG_FLAGS=coupon-not-restored`.
 | 3 | Search fails when the text has trailing spaces | The server does not trim the query |
 | 4 | An out-of-stock item can still be added to the cart | The server skips the stock check |
 | 5 | Cart is lost after a page refresh | The server does not find the saved cart on a new page load |
-| 6 | False report: "Free shipping is not applied over the threshold" (wording decided in Stage 2) | No flag. The shop works correctly. |
+| 6 | False report: "I was charged for shipping on an order of $50" | No flag. The shop works correctly: shipping is free from $50.00. |
 
 The shop stays small on purpose: about 8 products, one page each for list,
 product, cart and checkout. A small page means a small accessibility tree,
@@ -576,3 +576,73 @@ Chromium. Nothing about the database or the browser is faked.
 4. `TRUST_PROXY_HOPS=1` gives each visitor their own IP on Render.
 5. Atlas deletes expired documents (TTL indexes) on the free cluster.
 6. How long a real run takes from click to screenshot.
+
+---
+
+## Part D - Stage 2 as built
+
+Built on 2026-12-25. Done-when: "tests prove every bug works with its flag ON
+and OFF". They do, at two levels.
+
+### What exists
+
+`apps/demo-shop`: a small shop. One server serves both the API and the pages,
+so the shop is one address.
+
+- 8 products, one of them out of stock. Search, cart, quantity, one coupon
+  (`SAVE10`, 10% off), shipping ($5.00, free from $50.00), checkout, order.
+- All money is whole cents, never decimals.
+- `flags.ts` names the five bug flags. The server reads them once at start.
+- Every planted bug is one marked `if (flags.has(...))` in `app.ts`.
+  `pricing.ts` holds the correct price rules and reads no flag at all.
+- `startShop()` gives a fresh shop: its own new database, the fixed products,
+  empty carts. Two shops can run in one process and share nothing.
+
+### How each bug works
+
+| Flag | What the server does wrong | What a visitor sees |
+|---|---|---|
+| `coupon-not-restored` | On coupon removal, the amount it took off stays on the cart | Subtotal $30.00, shipping $5.00, no discount line, total $32.00 |
+| `quantity-subtotal-stale` | The stored subtotal is not refreshed after a quantity change | Line total $36.00, subtotal still $12.00 |
+| `search-trailing-space` | Spaces at the end of the search text are not removed | "mug " finds nothing, "mug" finds 2 |
+| `out-of-stock-addable` | The button is offered and the stock check is skipped | "Out of stock" item has a working Add button |
+| `cart-lost-on-refresh` | Each page load gets a brand new session | Cart count goes from 1 to 0 after a refresh |
+
+Bug 4 needed care. If the page itself disabled the button, no server flag
+could make the bug reachable. So the server decides whether the button is
+offered (`canAddToCart`), and the page obeys.
+
+### How the tests prove it
+
+1. **API level** (`bugs.api.test.ts`): six flows (five bugs and the false
+   report) are each run against six shops (no bugs, and each flag alone).
+   That is 36 runs. A flow must see the wrong result only when its own flag
+   is on, and the right result in every other shop. This also proves that
+   one bug never leaks into another report.
+2. **Browser level** (`bugs.e2e.test.ts`): each report is acted out in a real
+   Chromium on the real pages, once with the flag off and once with it on.
+   Elements are found by role and visible name, the way a screen reader
+   finds them. The false report is also run with every flag on.
+3. The accessibility tree is checked: every control has a name, and the
+   products page stays under about 1,000 tokens.
+
+### How to test it yourself
+
+```bash
+npm test                                     # everything
+npx vitest run --project demo-shop           # only the shop: 109 tests
+npm run shop -- --bugs=coupon-not-restored   # then open http://localhost:4400
+```
+
+By hand with that flag: add Blue Mug, open the cart, apply `SAVE10`, then
+remove the coupon. The page shows subtotal $12.00 and shipping $5.00 but a
+total of $15.80.
+
+### Changes from the plan
+
+| Change | Why |
+|---|---|
+| The bug catalog in `packages/shared` still lists only the deployment check | Adding the bugs there would let the live site accept runs the runner cannot do yet. They are added in Stage 5. |
+| The shop's default port is 4400 | 4000 was taken on the owner's computer. |
+| No stock is taken off when an order is placed | Less changing state, so every run starts from exactly the same shop. |
+| The shop uses its own tiny router, not `react-router` | Four screens do not need a library, and `react-router` 8 needs a newer Node than the owner has. |

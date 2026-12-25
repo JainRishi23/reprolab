@@ -3,9 +3,10 @@ AI agent that turns bug reports into verified, failing Playwright tests.
 
 ## Status
 
-Stage 1 of 6: deployment proof. A button starts a GitHub Actions job, a real
-browser on that machine opens a test page, and the screenshot comes back
-through signed callbacks. No AI yet. The agent arrives in Stage 4.
+Stage 1 (deployment proof) and Stage 2 (demo shop with planted bugs) are
+built. A button starts a GitHub Actions job, a real browser on that machine
+opens a test page, and the screenshot comes back through signed callbacks.
+No AI yet. The agent arrives in Stage 4.
 
 - [docs/PLAN.md](docs/PLAN.md): stages, architecture, schemas, API routes, risks
 - [docs/SETUP.md](docs/SETUP.md): how to deploy it for free
@@ -22,6 +23,18 @@ npm run dev
 
 Open <http://localhost:5173> and click **Run deployment check**. Locally, the
 runner is started on your own computer instead of on GitHub.
+
+## The demo shop
+
+A small shop with five planted bugs, each switched on by a server-side flag.
+
+```bash
+npm run shop                                 # no bugs, http://localhost:4400
+npm run shop -- --bugs=coupon-not-restored   # one bug on
+```
+
+Flags: `coupon-not-restored`, `quantity-subtotal-stale`,
+`search-trailing-space`, `out-of-stock-addable`, `cart-lost-on-refresh`.
 
 ## Check the code
 

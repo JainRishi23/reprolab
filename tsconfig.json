@@ -1,9 +1,23 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/shared" },
-    { "path": "packages/agent" },
-    { "path": "apps/api" },
-    { "path": "apps/web" }
+    {
+      "path": "packages/shared"
+    },
+    {
+      "path": "packages/agent"
+    },
+    {
+      "path": "apps/api"
+    },
+    {
+      "path": "apps/web"
+    },
+    {
+      "path": "apps/demo-shop"
+    },
+    {
+      "path": "apps/demo-shop/client"
+    }
   ]
 }

@@ -62,11 +62,17 @@ Build ONLY one stage at a time. For every stage:
 4. Fix failures properly. Never weaken or skip a test to make it pass.
 5. Tell the owner exactly how to test it themselves.
 6. Give 3 interview questions about this stage, with answers.
-7. Suggest a commit message, then STOP and wait for approval.
+7. Commit the stage, then go on to the next one.
+
+On 2026-12-25 the owner said: complete all stages one by one and commit each
+without asking. So step 7 no longer stops for approval. Pushing to GitHub is
+still only done when the owner asks. The interview questions for each stage
+go in [docs/INTERVIEW.md](docs/INTERVIEW.md), and "how to test it" goes in the
+"as built" part of [docs/PLAN.md](docs/PLAN.md).
 
 Other working rules:
 
-- Do not commit or push unless the owner asks.
+- Commit each finished stage. Do not push unless the owner asks.
 - The owner is the only author of every commit. Never add `Co-Authored-By`
   lines or any "generated with" text to commits or pull requests.
 - If an account, key or manual setting is needed, give click-by-click steps.
@@ -86,6 +92,8 @@ Run from the repo root.
 - `npm test` - all tests (Vitest). One project: `npx vitest run --project api`
 - `npm run dev` - API on port 10000 and web on port 5173, no accounts needed
 - `npm run build -w @reprolab/web` - production build of the web app
+- `npm run shop` - the demo shop on port 4400 with no bugs
+- `npm run shop -- --bugs=coupon-not-restored` - the shop with one bug on
 
 Things to know:
 
@@ -98,3 +106,6 @@ Things to know:
   started as a child process instead of through GitHub. Production uses
   `apps/api/src/server.ts`.
 - Deployment steps are in [docs/SETUP.md](docs/SETUP.md).
+- The demo shop's bug flags are in `apps/demo-shop/src/server/flags.ts`. Every
+  planted bug is one marked `if (flags.has(...))` in `app.ts` next to it. The
+  agent's code must never import from the demo shop.

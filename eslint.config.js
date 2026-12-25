@@ -39,13 +39,13 @@ export default tseslint.config(
 
   // Node code: API, runner, shared helpers, config files.
   {
-    files: ['apps/api/**', 'packages/**', '*.config.{js,ts}'],
+    files: ['apps/api/**', 'apps/demo-shop/src/**', 'packages/**', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
 
   // Browser code.
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
+    files: ['apps/web/src/**/*.{ts,tsx}', 'apps/demo-shop/client/src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
     languageOptions: { globals: globals.browser },
   },
@@ -53,7 +53,7 @@ export default tseslint.config(
   // Mongoose schemas are written as plain objects. That is Mongoose's own
   // documented style, but this rule reads it as "object used as a class".
   {
-    files: ['apps/api/src/models.ts'],
+    files: ['apps/api/src/models.ts', 'apps/demo-shop/src/server/db.ts'],
     rules: { '@typescript-eslint/no-unsafe-class-instance-assignment': 'off' },
   },
 

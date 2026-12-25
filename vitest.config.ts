@@ -34,6 +34,17 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'demo-shop',
+          include: ['apps/demo-shop/src/**/*.test.ts'],
+          environment: 'node',
+          // Starts an in-memory MongoDB and builds the shop pages once.
+          globalSetup: ['apps/demo-shop/src/test/globalSetup.ts'],
+          hookTimeout: 120_000,
+          testTimeout: 30_000,
+        },
+      },
+      {
+        test: {
           name: 'web',
           include: ['apps/web/src/**/*.test.ts'],
           environment: 'node',

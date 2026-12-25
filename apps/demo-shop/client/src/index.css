@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+
+body {
+  @apply bg-stone-50 text-stone-900 antialiased;
+}
+
+/* One visible focus style everywhere, for keyboard users. */
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-indigo-600;
+}
